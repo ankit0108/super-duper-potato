@@ -80,7 +80,7 @@ def _clean_query(q: str) -> str:
 
 def _pillar_lines(ctx: Ctx) -> str:
     lines = []
-    for platform in ("linkedin", "x"):
+    for platform in (pl for pl in ("linkedin", "x") if ctx.settings.platform_enabled(pl)):
         for key, p in ctx.settings.pillars(platform).items():
             kws = ", ".join(p.keywords[:12])
             lines.append(f"- {'LinkedIn' if platform == 'linkedin' else 'X'} {key}: {p.label}. "
@@ -128,7 +128,7 @@ def fallback_plan(ctx: Ctx, query: str, notes: str | None = None, recency_days: 
     q_tokens = set(textutil.sim_tokens(query))
     queries = [query]
     labels = []
-    for platform in ("linkedin", "x"):
+    for platform in (pl for pl in ("linkedin", "x") if ctx.settings.platform_enabled(pl)):
         best: tuple[int, float, str] | None = None
         for key, p in ctx.settings.pillars(platform).items():
             hits = sum(1 for k in p.keywords if re.search(rf"(?<![\w]){re.escape(k.casefold())}(?![\w])", text))

@@ -1,3 +1,4 @@
+import { platformOn } from "@/lib/platforms";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Bookmark, BookmarkCheck, Bot, ImageIcon, Compass, FlaskConical, Loader2, MessageCircleQuestion, OctagonAlert, Quote, ShieldAlert, Sigma, UserRound, HeartHandshake, Ruler } from "lucide-react";
 import type { Card } from "@/types";
@@ -78,6 +79,7 @@ export function FlagIcons({ card }: { card: Card }) {
 
 export function SkipMenu({ card, size = "sm", side = "bottom" }: { card: Card; size?: "sm" | "md"; side?: "top" | "bottom" }) {
   const act = useDesk((s) => s.act);
+  const view = useDesk((s) => s.view);
   const toast = useDesk((s) => s.toast);
   const askWhy = useDesk((s) => s.askSkipReason);
   const skip = (r: (typeof MENU_SKIP_REASONS)[number]) => {
@@ -105,7 +107,7 @@ export function SkipMenu({ card, size = "sm", side = "bottom" }: { card: Card; s
       )}
       items={[
         ...MENU_SKIP_REASONS.map((r) => ({ label: r.needsNote || r.asksNote ? `${r.label}…` : r.label, hint: r.help, onSelect: () => skip(r) })),
-        { label: `Move to ${PLATFORM_LABEL[other]} instead`, hint: "Right topic, wrong platform", onSelect: move },
+        ...(platformOn(view, other) ? [{ label: `Move to ${PLATFORM_LABEL[other]} instead`, hint: "Right topic, wrong platform", onSelect: move }] : []),
       ]}
     />
   );

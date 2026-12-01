@@ -1,7 +1,8 @@
 # Personal Brand System (PBS)
 
-A $0, self-learning system that scouts topics every day and has **5 LinkedIn and 10 X drafts** waiting for
-Ankit by about 6am Melbourne time. He picks, edits and posts them himself; the system learns from what he
+A $0, self-learning system that scouts topics every day and has **10 LinkedIn drafts** waiting for
+Ankit by about 6am Melbourne time, at least five of them on agentic AI and automation (X was switched off on
+1 Dec 2026; one switch in Settings brings it back). He picks, edits and posts them himself; the system learns from what he
 picks, what he changes and how the posts perform.
 
 - **Never posts for you.** No auto-posting, liking, replying or messaging. You copy, open the app, post, and tap *Posted*.

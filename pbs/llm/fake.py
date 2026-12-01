@@ -122,6 +122,7 @@ def _translate(req: LLMRequest, data: Any) -> Any:
 def _pick_pillar(text: str, keys: list[str], fallback: str) -> str:
     low = text.lower()
     rules = [
+        ("agentic", ("agentic", "agent", "rpa", "automation", "eval", "workflow", "mcp", "orchestrat", "uipath")),
         ("research", ("paper", "arxiv", "benchmark", "study", "research")),
         ("industry", ("raises", "launch", "funding", "regulation", "acquire", "release", "announces")),
         ("learning", ("mcp", "agent", "eval", "sdk", "framework")),

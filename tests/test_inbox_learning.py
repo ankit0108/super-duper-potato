@@ -261,7 +261,7 @@ def test_approving_never_bounces_a_proposal(make_ctx):
 
 def test_every_proposal_from_the_weekly_review_changes_something(make_ctx):
     def reflect_with_proposals(req, data):
-        assert "lanes and their weights now: linkedin: receipts (now" in req.prompt
+        assert "lanes and their weights now: linkedin: agentic (now" in req.prompt
         return {"summary": "ok", "changes": [], "experiments": [], "proposals": [
             {"kind": "pillar_weights", "title": "More affairs", "patch": {"strategy": {"x": {"affairs": {"weight": 0.3}}}}},
             # The shape the live review wrote on 18 Oct: repaired to a per-platform lane weight.

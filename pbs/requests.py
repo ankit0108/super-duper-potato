@@ -75,7 +75,7 @@ def handle_requests(ctx: Ctx, max_requests: int = 2) -> dict[str, int]:
             card_ids: list[str] = []
             budget_hit: str | None = None
             for platform, count in (request.get("platforms") or {}).items():
-                if not count or platform not in ("linkedin", "x"):
+                if not count or platform not in ("linkedin", "x") or not ctx.settings.platform_enabled(platform):
                     continue
                 pillar = _pillar_for(ctx, platform, topic)
                 formats = (itertools.cycle(["li_text"]) if platform == "linkedin" else

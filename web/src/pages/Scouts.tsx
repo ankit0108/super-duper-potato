@@ -1,3 +1,4 @@
+import { xOn } from "@/lib/platforms";
 import { useState } from "react";
 import { ExternalLink, PenLine, Telescope } from "lucide-react";
 import type { Platform } from "@/types";
@@ -172,7 +173,9 @@ function Report({ report }: { report: ScoutReport }) {
 
 export function Scouts() {
   const view = useView();
-  const [platform, setPlatform] = useState<Platform>("linkedin");
+  const withX = xOn(view);
+  const [chosen, setPlatform] = useState<Platform>("linkedin");
+  const platform: Platform = withX ? chosen : "linkedin";
   const [day, setDay] = useState<string | null>(null);
   const reports = reportsFor(view?.scouts, platform);
   const report = reports.find((r) => r.local_date === day) ?? reports[0];
@@ -181,23 +184,27 @@ export function Scouts() {
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Scouts</h1>
         <p className="max-w-2xl text-sm text-muted">
-          Each morning a LinkedIn scout and an X scout read the day's stories and report what's worth posting on their platform, with the evidence. Their marks move stories up or down
-          in your morning set; your lane mix stays yours.
+          {withX
+            ? "Each morning a LinkedIn scout and an X scout read the day's stories and report what's worth posting on their platform, with the evidence."
+            : "Each morning the LinkedIn scout reads the day's stories and reports what's worth posting, with the evidence."}{" "}
+          Their marks move stories up or down in your morning set; your lane mix stays yours.
         </p>
       </header>
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented
-          label="Platform"
-          value={platform}
-          onChange={(p) => {
-            setPlatform(p);
-            setDay(null);
-          }}
-          items={[
-            { value: "linkedin", label: "LinkedIn scout" },
-            { value: "x", label: "X scout" },
-          ]}
-        />
+        {withX && (
+          <Segmented
+            label="Platform"
+            value={platform}
+            onChange={(p) => {
+              setPlatform(p);
+              setDay(null);
+            }}
+            items={[
+              { value: "linkedin", label: "LinkedIn scout" },
+              { value: "x", label: "X scout" },
+            ]}
+          />
+        )}
         {reports.length > 1 && (
           <Select aria-label="Report day" value={report?.local_date ?? ""} onChange={(e) => setDay(e.target.value)} className="w-auto">
             {reports.map((r) => (

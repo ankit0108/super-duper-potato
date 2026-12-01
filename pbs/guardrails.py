@@ -240,7 +240,9 @@ def ai_tells(text: str | None) -> list[dict[str, str]]:
     """Patterns that make a post read as written by AI, each with where it is: [{kind, text}] in reading order.
     The editor pass rewrites these sentences; the desk shows them as "Sounds like AI". Quoted passages are someone
     else's words and don't count."""
-    body = outside_quotes((text or "").replace("\u2019", "'").replace("\u2018", "'"))
+    from .take import strip as without_take_line  # the "[Your take: …]" spot is his to fill, not a tell
+
+    body = outside_quotes(without_take_line(text).replace("\u2019", "'").replace("\u2018", "'"))
     if not body.strip():
         return []
     found: list[tuple[int, str, str]] = []
@@ -355,8 +357,10 @@ def quote_check(text: str | None, evidence: str, post_type: str | None) -> list[
 def check_card(card: dict[str, Any], *, settings: Any, blocklist: list[str], evidence: str,
                avoid_phrases: Iterable[str], bait_phrases: Iterable[str]) -> CardCheck:
     """Run every deterministic check on a drafted card. `evidence` = sources text (+ answers)."""
+    from .take import strip as without_take_line
+
     draft = card.get("draft") or {}
-    body = draft_text(draft)
+    body = without_take_line(draft_text(draft))
     hooks_text = "\n".join(h.get("text", "") for h in (card.get("hooks") or []))
     extras = [draft.get("first_comment") or "", " ".join(t.lstrip("#") for t in card.get("hashtags") or [])]
     everything = "\n".join([body, hooks_text, card.get("angle") or "", card.get("title") or "", *extras])

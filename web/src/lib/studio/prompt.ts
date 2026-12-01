@@ -74,7 +74,14 @@ export function evidenceOf(chat: StudioChat): string {
 export type QuickAction = { label: string; prompt: string; start?: string; pick?: boolean };
 
 /** Chips over the composer. What they offer depends on the chat: a start, a draft to rework, a shared post. */
-export function quickActions(o: { hasPost: boolean; platform?: "linkedin" | "x" | null; shared: boolean; card: boolean }): QuickAction[] {
+export function quickActions(o: { hasPost: boolean; platform?: "linkedin" | "x" | null; shared: boolean; card: boolean; x?: boolean }): QuickAction[] {
+  // X switched off (Settings → Platforms): nothing offers to write for it.
+  const withX = o.x !== false;
+  const keep = (a: QuickAction) => withX || !/\bX\b/.test(`${a.label} ${a.prompt}`);
+  return actionsFor(o).filter(keep);
+}
+
+function actionsFor(o: { hasPost: boolean; platform?: "linkedin" | "x" | null; shared: boolean; card: boolean }): QuickAction[] {
   if (o.shared)
     return [
       { label: "Why is it working?", prompt: "Why is this post working? The hook, the format, the angle, the timing." },

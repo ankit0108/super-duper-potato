@@ -1,9 +1,10 @@
+import { platformOn } from "@/lib/platforms";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowLeftRight, Bookmark, ChevronDown, Copy, ExternalLink, GitCompare, Loader2, MessageCircleQuestion, RotateCcw, Send, Sparkle, Undo2, WandSparkles } from "lucide-react";
 import type { Card, EventInput } from "@/types";
 import { FORMAT_LABEL, PLATFORM_LABEL, SKIP_REASONS, STORY_LABEL, TREND_PLACE, draftText, pct, postingWindow } from "@/lib/format";
 import { copyText, linkedInComposeUrl, linkedInViaShareSheet, safeUrl, shareText, xComposeUrl } from "@/lib/compose";
-import { liveFlags, parseTerms } from "@/lib/guard";
+import { draftEditsOnly, liveFlags, parseTerms, takeLine } from "@/lib/guard";
 import { withHashtags, withoutHashtags } from "@/lib/hashtags";
 import { navigate, Link } from "@/lib/router";
 import { editRatio } from "@/lib/text";
@@ -89,6 +90,8 @@ function CardView({ card }: { card: Card }) {
   const startedEditing = useRef(card.status === "editing");
 
   const settings = view?.settings as Record<string, any> | undefined;
+  // A version for the other platform, when that platform is switched on (X was switched off on 1 Dec 2026).
+  const otherOn = platformOn(view, card.platform === "linkedin" ? "x" : "linkedin");
   const xLimit = settings?.platforms?.x?.premium ? settings?.platforms?.x?.premium_char_limit ?? 25000 : settings?.platforms?.x?.char_limit ?? 280;
   const liLimit = settings?.platforms?.linkedin?.char_limit ?? 3000;
   const fold = settings?.platforms?.linkedin?.fold_chars ?? 210;
@@ -223,6 +226,7 @@ function CardView({ card }: { card: Card }) {
 
   const copyAll = async () => {
     const ok = await copyText(card.format === "x_thread" ? numbered(composed.posts.filter((p) => p.trim())).join("\n\n") : text);
+    if (ok && takeLine(text)) return toast("bad", "Copied, but the “[Your take: …]” line is still in it: replace it with your take before you post.");
     toast(ok ? "ok" : "bad", ok ? "Copied. Paste it into the app, then come back and tap Posted." : "Couldn't copy. Select the text and copy it manually.");
   };
   const composeUrl =
@@ -259,7 +263,14 @@ function CardView({ card }: { card: Card }) {
         with_visual: visual ? p.with_visual : null,
         },
       ],
-      { toast: baseline ? `Posted. You changed ${pct(editRatio(baseline, withoutHashtags(p.text, chosenTags)))} of the draft.` : "Posted." },
+      {
+        toast: baseline
+          ? (() => {
+              const { base, mine } = draftEditsOnly(baseline, withoutHashtags(p.text, chosenTags));
+              return `Posted. You changed ${pct(editRatio(base, mine))} of the draft.`;
+            })()
+          : "Posted.",
+      },
     );
     wc.clear();
     setPosting(false);
@@ -444,7 +455,7 @@ function CardView({ card }: { card: Card }) {
             </Panel>
           ) : card.status === "posted" ? (
             <>
-              <PostedSummary card={card} post={post} tz={tz} onCrosspost={() => setCrossposting(true)} />
+              <PostedSummary card={card} post={post} tz={tz} onCrosspost={otherOn ? () => setCrossposting(true) : undefined} />
               {!!card.attachments?.length && <Attachments card={card} slug={fileSlug(card.title)} />}
             </>
           ) : ["skipped", "expired", "failed"].includes(card.status) ? (
@@ -555,9 +566,11 @@ function CardView({ card }: { card: Card }) {
             <Button variant="ghost" onClick={() => setRewriting(true)} disabled={!!card.work}>
               Rewrite
             </Button>
-            <Button variant="ghost" icon={<ArrowLeftRight className="size-4" />} onClick={() => setCrossposting(true)} disabled={!!card.work}>
-              {card.platform === "linkedin" ? "Also for X" : "Also for LinkedIn"}
-            </Button>
+            {otherOn && (
+              <Button variant="ghost" icon={<ArrowLeftRight className="size-4" />} onClick={() => setCrossposting(true)} disabled={!!card.work}>
+                {card.platform === "linkedin" ? "Also for X" : "Also for LinkedIn"}
+              </Button>
+            )}
             <span className="ml-auto flex items-center gap-1">
               <SaveMenu card={card} size="md" side="top" label />
               <SkipMenu card={card} size="md" side="top" />
@@ -662,7 +675,7 @@ function OptionalQuestions({ card }: { card: Card }) {
   );
 }
 
-function PostedSummary({ card, post, tz, onCrosspost }: { card: Card; post: import("@/types").Post | undefined; tz: string; onCrosspost: () => void }) {
+function PostedSummary({ card, post, tz, onCrosspost }: { card: Card; post: import("@/types").Post | undefined; tz: string; onCrosspost?: () => void }) {
   const url = safeUrl(post?.post_url);
   return (
     <Panel
@@ -670,9 +683,11 @@ function PostedSummary({ card, post, tz, onCrosspost }: { card: Card; post: impo
       description={post ? `${formatDateTime(post.posted_at, tz)}${post.edit_ratio != null ? ` · edit ratio ${pct(post.edit_ratio)}` : ""}` : undefined}
       actions={
         <>
-          <Button size="sm" variant="ghost" icon={<ArrowLeftRight className="size-4" />} onClick={onCrosspost} disabled={!!card.work}>
-            {card.platform === "linkedin" ? "Also for X" : "Also for LinkedIn"}
-          </Button>
+          {onCrosspost && (
+            <Button size="sm" variant="ghost" icon={<ArrowLeftRight className="size-4" />} onClick={onCrosspost} disabled={!!card.work}>
+              {card.platform === "linkedin" ? "Also for X" : "Also for LinkedIn"}
+            </Button>
+          )}
           {url && (
             <LinkButton size="sm" href={url} target="_blank" rel="noreferrer" icon={<ExternalLink className="size-4" />}>
               View post

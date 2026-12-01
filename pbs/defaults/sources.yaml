@@ -23,7 +23,7 @@ tech:
     kind: arxiv
     query: '(cat:cs.AI OR cat:cs.CL OR cat:cs.MA OR cat:cs.SE) AND (abs:agent OR abs:agents OR abs:"tool use" OR abs:benchmark OR abs:evaluation OR abs:automation)'
     max_items: 30
-    pillar_hints: [research, learning]
+    pillar_hints: [agentic, research, learning]
   - {id: hn-front, name: Hacker News front page, kind: hn_front, url: "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=60", pillar_hints: [industry, learning]}
   - {id: openai-news, name: OpenAI news, kind: rss, url: "https://openai.com/news/rss.xml", pillar_hints: [industry, research]}
   - {id: deepmind-blog, name: Google DeepMind blog, kind: rss, url: "https://deepmind.google/blog/rss.xml", pillar_hints: [research, industry]}
@@ -40,11 +40,18 @@ tech:
   - {id: venturebeat-ai, name: "Google News: VentureBeat AI", kind: gnews, query: 'site:venturebeat.com AI when:2d', pillar_hints: [industry]}
   - {id: mit-tech-review, name: MIT Technology Review, kind: rss, url: "https://www.technologyreview.com/feed/", pillar_hints: [research, industry]}
   - {id: gnews-anthropic, name: "Google News: Anthropic", kind: gnews, query: "Anthropic Claude when:2d", pillar_hints: [industry]}
-  - {id: gnews-rpa-vendors, name: "Google News: automation vendors", kind: gnews, query: 'UiPath OR "Automation Anywhere" OR "Power Automate" OR "Copilot Studio" when:3d', pillar_hints: [industry, receipts]}
-  - {id: gnews-agentic-enterprise, name: "Google News: agentic AI in enterprise", kind: gnews, query: '"agentic AI" enterprise when:2d', pillar_hints: [industry, receipts]}
+  - {id: gnews-rpa-vendors, name: "Google News: automation vendors", kind: gnews, query: 'UiPath OR "Automation Anywhere" OR "Power Automate" OR "Copilot Studio" when:3d', pillar_hints: [agentic, receipts]}
+  - {id: gnews-agentic-enterprise, name: "Google News: agentic AI in enterprise", kind: gnews, query: '"agentic AI" enterprise when:2d', pillar_hints: [agentic, receipts]}
   - {id: gnews-ai-banking, name: "Google News: AI in banking and finance", kind: gnews, query: 'AI automation bank OR banking OR insurance when:3d', pillar_hints: [receipts, industry]}
   - {id: gnews-ai-regulation, name: "Google News: AI regulation", kind: gnews, query: '"AI regulation" OR "AI Act" OR "AI policy" when:2d', pillar_hints: [industry]}
-  - {id: gnews-mcp, name: "Google News: Model Context Protocol", kind: gnews, query: '"Model Context Protocol" OR "MCP server" when:7d', pillar_hints: [learning]}
+  - {id: gnews-mcp, name: "Google News: Model Context Protocol", kind: gnews, query: '"Model Context Protocol" OR "MCP server" when:7d', pillar_hints: [agentic, learning]}
+  # The agentic AI and automation lane (1 Dec 2026): news, research and implementation, in every industry.
+  - {id: gnews-agent-evals, name: "Google News: evaluating AI agents", kind: gnews, query: '("AI agents" OR "agentic") (evals OR evaluation OR benchmark OR reliability) when:7d', pillar_hints: [agentic]}
+  - {id: gnews-process-automation-ai, name: "Google News: process automation with AI", kind: gnews, query: '"process automation" (AI OR agents OR agentic) when:3d', pillar_hints: [agentic]}
+  - {id: gnews-multi-agent, name: "Google News: multi-agent systems", kind: gnews, query: '"multi-agent" (AI OR LLM OR agents) when:7d', pillar_hints: [agentic]}
+  - {id: gnews-agent-frameworks, name: "Google News: agent frameworks", kind: gnews, query: 'LangGraph OR CrewAI OR AutoGen OR "OpenAI Agents SDK" OR "Agent Development Kit" OR "Agent2Agent" when:7d', pillar_hints: [agentic]}
+  - {id: gnews-agents-production, name: "Google News: AI agents in production", kind: gnews, query: '"AI agents" (production OR deployment OR rollout OR "case study") when:3d', pillar_hints: [agentic]}
+  - {id: gnews-rpa-agentic, name: "Google News: RPA meets agents", kind: gnews, query: '(RPA OR "robotic process automation" OR "intelligent automation") (agentic OR "AI agents") when:7d', pillar_hints: [agentic]}
   - {id: gnews-indiaai, name: "Google News: IndiaAI and DPI", kind: gnews, query: 'IndiaAI OR "digital public infrastructure" OR MeitY AI when:3d', hl: en-IN, gl: IN, ceid: "IN:en", pillar_hints: [industry]}
   # Labs and big-tech AI research. Anthropic has no official feed; a community-maintained mirror of its news,
   # engineering and research pages is used (best effort), alongside the Google News query above.
@@ -74,14 +81,14 @@ tech:
   - {id: n8n-blog, name: n8n blog, kind: rss, url: "https://blog.n8n.io/rss/", best_effort: true, pillar_hints: [learning, receipts]}
   - {id: zapier-blog, name: Zapier blog, kind: rss, url: "https://zapier.com/blog/feeds/latest/", best_effort: true, pillar_hints: [receipts]}
   - {id: camunda-blog, name: Camunda blog, kind: rss, url: "https://camunda.com/feed/", best_effort: true, pillar_hints: [receipts, learning]}
-  - {id: gnews-bpa, name: "Google News: business process automation", kind: gnews, query: '"business process automation" OR "intelligent automation" OR "hyperautomation" when:3d', pillar_hints: [receipts, industry]}
-  - {id: gnews-agents-at-work, name: "Google News: AI agents in business processes", kind: gnews, query: '"AI agents" "business process" OR "back office" OR "document processing" when:7d', pillar_hints: [receipts, industry]}
+  - {id: gnews-bpa, name: "Google News: business process automation", kind: gnews, query: '"business process automation" OR "intelligent automation" OR "hyperautomation" when:3d', pillar_hints: [agentic, receipts]}
+  - {id: gnews-agents-at-work, name: "Google News: AI agents in business processes", kind: gnews, query: '"AI agents" "business process" OR "back office" OR "document processing" when:7d', pillar_hints: [agentic, receipts]}
   - id: arxiv-business-process
     name: arXiv (business processes and agents)
     kind: arxiv
     query: '(cat:cs.AI OR cat:cs.CL OR cat:cs.SE OR cat:cs.MA) AND (abs:"business process" OR abs:"process mining" OR abs:"robotic process automation" OR abs:"workflow automation" OR abs:"document understanding")'
     max_items: 20
-    pillar_hints: [research, receipts]
+    pillar_hints: [agentic, research, receipts]
   # The week in AI as people in the field recap it (AINews is a daily digest of what AI people on X discussed).
   - {id: ainews, name: "AINews (inside Latent Space: the day on AI Twitter, recapped)", kind: rss, url: "https://latent.space/feeds/news.xml", best_effort: true, pillar_hints: [industry, research]}
   - {id: tldr-ai, name: TLDR AI, kind: rss, url: "https://tldr.tech/api/rss/ai", best_effort: true, pillar_hints: [industry, learning]}

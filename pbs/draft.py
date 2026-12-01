@@ -11,7 +11,19 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from . import editing, guardrails, hashtags, ids, log, posttypes, prompting, source_media, textutil, timeutil
+from . import (
+    editing,
+    guardrails,
+    hashtags,
+    ids,
+    log,
+    posttypes,
+    prompting,
+    source_media,
+    take,
+    textutil,
+    timeutil,
+)
 from .bandit import arm_id
 from .context import Ctx
 from .llm.base import BudgetExhausted, LLMRequest, LLMResponse, json_rows, why_unavailable
@@ -68,8 +80,9 @@ SENSITIVE = ("Handle with care: this involves a tragedy, violence or a communal 
              "tone. No provocative hook, no opinion, no engagement question.")
 
 ANGLE_FALLBACK = {
+    "agentic": "What happened, and what it takes to build or run it",
     "research": "What this result changes, and for whom",
-    "industry": "What this move changes, and who it matters to",
+    "industry": "What happened, the facts and who it affects",
     "receipts": "Where this meets what production automation actually teaches",
     "learning": "What building with this would teach",
     "tech": "The detail most coverage will miss",
@@ -308,6 +321,8 @@ def normalize_output(ctx: Ctx, card: dict[str, Any], out: DraftOut, sources: lis
         posts = []
     if not text and not posts:
         raise ValueError("draft is empty")
+    if text and take.wants_his_take(ctx, card):
+        text = take.ensure(text)  # just the news: it ends on the spot for his take
     draft: dict[str, Any] = {"text": text, "posts": posts}
     first = first_comment(clean_text(out.first_comment), sources) if fmt != "x_reply" else ""
     if first:
@@ -494,7 +509,8 @@ def _common_vars(ctx: Ctx, card: dict[str, Any], style: Style) -> dict[str, Any]
         "angle": card.get("angle") or ANGLE_FALLBACK.get(card["pillar"], "A specific, non-generic angle"),
         "format_instructions": format_instructions(ctx, card["format"]),
         "affairs_instructions": AFFAIRS_INSTRUCTIONS.get(card.get("affairs_type") or "", ""),
-        "post_type_instructions": post_type_instructions(card),
+        "post_type_instructions": "\n".join(filter(None, [post_type_instructions(card),
+                                                           take.INSTRUCTIONS if take.wants_his_take(ctx, card) else ""])),
         "sensitive_instructions": SENSITIVE if (card.get("flags") or {}).get("sensitive") else "",
         "style_rules": render_rules(style.rules),
         "length_target": style.length_target,
@@ -521,9 +537,15 @@ def _apply(ctx: Ctx, card: dict[str, Any], norm: dict[str, Any], resp: LLMRespon
            prompt_version: str, stance: dict[str, Any] | None, keep_status: bool = False,
            personal: bool = False) -> dict[str, Any]:
     now = timeutil.now_iso()
+    # The "[Your take: …]" spot stays out of the editor pass and its checks, and goes back on after.
+    body, take_line = take.split(norm["draft"].get("text"))
+    if take_line:
+        norm["draft"] = {**norm["draft"], "text": body}
     # The editor pass: rewrite only what reads as AI-written, and keep it only if it's better.
     norm = editing.polish(ctx, card, norm, style, evidence=evidence_text(card, stance_text(stance)),
                           personal=personal)
+    if take_line:
+        norm["draft"] = {**norm["draft"], "text": f"{take.strip(norm['draft'].get('text'))}\n\n{take_line}"}
     edit = norm.pop("edit", None)
     card.update(norm)
     if card.get("draft_original") is None:
@@ -700,7 +722,8 @@ def ask_questions(ctx: Ctx, card: dict[str, Any], n: int | None = None) -> dict[
         "questions", display_name=ctx.settings.display_name, platform_label=PLATFORM_LABEL[card["platform"]],
         pillar_label=pillar.label if pillar else card["pillar"], n_questions=f"{min(n, 3)}",
         title=card.get("title"), why_now=card.get("why_now") or "", angle=card.get("angle") or "",
-        stance_context=stance_ctx, opinion_instructions=opinion_instr, input_json=_material(card))
+        stance_context=stance_ctx, opinion_instructions=opinion_instr, input_json=_material(card),
+        about_json=about_him(ctx, card["platform"]))
     version = prompting.version("system", "questions")
     req = LLMRequest(task="questions", system=_system(ctx), prompt=prompt, max_output_tokens=1200,
                      prompt_version=version)
@@ -718,6 +741,22 @@ def ask_questions(ctx: Ctx, card: dict[str, Any], n: int | None = None) -> dict[
     card["revision"] = int(card.get("revision") or 0) + 1
     save_card(ctx, card)
     return card
+
+
+def about_him(ctx: Ctx, platform: str = "linkedin", posts: int = 15, answers: int = 8) -> dict[str, Any]:
+    """What PBS knows of his work beyond the profile: the openings of his recent posts (with their lane) and his
+    recent answers to questions, so a question card asks about his real work and plans, not generic views."""
+    recent = [{"lane": p.get("pillar"), "opening": textutil.truncate((p.get("final_text") or "").strip(), 160)}
+              for p in ctx.store.select("posts", "platform = ?", (platform,), order="posted_at DESC", limit=posts)
+              if (p.get("final_text") or "").strip()]
+    said: list[str] = []
+    for r in ctx.store.select("interactions", "type = 'answered'", order="at DESC", limit=20):
+        for a in (r.get("data") or {}).get("answers") or []:
+            if isinstance(a, str) and a.strip():
+                said.append(textutil.truncate(a.strip(), 240))
+        if len(said) >= answers:
+            break
+    return {"recent_posts": recent, "past_answers": said[:answers]}
 
 
 def _questions_schema(data: Any) -> dict[str, Any]:
@@ -818,7 +857,7 @@ def adapt(ctx: Ctx, source_card: dict[str, Any], work: dict[str, Any]) -> dict[s
     """Create a card for the other platform from an existing card (a cross-post, or a rewrite with a target
     platform). It's delivered with the original's set, so the ranking learns from it like any other card."""
     target = work["target_platform"]
-    pillar_map = {"research": "tech", "industry": "tech", "receipts": "tech", "learning": "tech",
+    pillar_map = {"agentic": "tech", "research": "tech", "industry": "tech", "receipts": "tech", "learning": "tech",
                   "tech": "industry", "startups": "industry", "affairs": "industry", "life": "learning",
                   "ideas": "industry"}
     pillar = source_card["pillar"] if ctx.settings.pillar(target, source_card["pillar"]) else pillar_map.get(

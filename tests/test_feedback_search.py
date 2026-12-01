@@ -20,6 +20,21 @@ def _suggested(ctx, platform="linkedin"):
     return ctx.store.select("cards", "platform = ? AND status = 'suggested'", (platform,), order="rank")[0]
 
 
+def _suggested_like_its_topic(ctx, platform="linkedin"):
+    """A suggested card whose title is most of its topic's text (so a skip of it reads as a skip of the topic)."""
+    from pbs import textutil
+    from pbs.topics import topic_text
+
+    def overlap(c):
+        topic = ctx.store.get("topics", c["topic_id"]) or {}
+        return textutil.jaccard(frozenset(textutil.sim_tokens(c["title"])),
+                                frozenset(textutil.sim_tokens(topic_text(topic))))
+
+    rows = [c for c in ctx.store.select("cards", "platform = ? AND status = 'suggested'", (platform,), order="rank")
+            if ctx.store.get("topics", c["topic_id"])]
+    return max(rows, key=overlap)
+
+
 # ---------------------------------------------------------------------------
 # Skip reasons
 # ---------------------------------------------------------------------------
@@ -28,7 +43,7 @@ def _suggested(ctx, platform="linkedin"):
 def test_a_skip_reason_reaches_tomorrows_triage_and_similar_topics_rank_lower(make_ctx):
     ctx = make_ctx()
     deliver.morning_delivery(ctx)
-    card = _suggested(ctx)
+    card = _suggested_like_its_topic(ctx)
     note = "industrial automation, not my focus: I mean automating business processes"
     write_inbox(ctx.data_root, [{"id": "sk1", "type": "card.skip", "card_id": card["id"], "reason": "other",
                                  "note": note}])
@@ -53,7 +68,7 @@ def test_a_skip_reason_reaches_tomorrows_triage_and_similar_topics_rank_lower(ma
 def test_not_interesting_also_holds_back_similar_topics(make_ctx):
     ctx = make_ctx()
     deliver.morning_delivery(ctx)
-    card = _suggested(ctx)
+    card = _suggested_like_its_topic(ctx)
     write_inbox(ctx.data_root, [{"id": "sk2", "type": "card.skip", "card_id": card["id"], "reason": "not_interesting"}])
     inbox.ingest(ctx)
     memory = rank.build_memory(ctx)
@@ -170,8 +185,8 @@ def test_without_a_model_the_plan_comes_from_his_pillar_keywords(tmp_path, monke
     ctx, _ = _ctx(tmp_path, providers=fake_providers(search_plan=down, search_rerank=down))
     plan = search.plan_search(ctx, "AI automation")
     assert plan.source == "fallback" and plan.queries[0] == "AI automation"
-    assert any("rpa" in q and "workflow" in q for q in plan.queries[1:])
-    assert "firsthand receipts" in plan.interpretation.casefold()
+    assert any("agentic" in q and "automation" in q for q in plan.queries[1:])
+    assert "agentic ai & automation" in plan.interpretation.casefold()
     res = search.run_search(ctx, "AI automation", plan=plan)
     assert res.found and not res.checked
 

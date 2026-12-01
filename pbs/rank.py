@@ -315,7 +315,8 @@ def _triage_batch(ctx: Ctx, topics: list[dict[str, Any]]) -> dict[str, dict[str,
     x_keys = "|".join(ctx.settings.pillars("x"))
     prompt = prompting.render(
         "triage", display_name=ctx.settings.display_name, linkedin_pillars=_pillar_lines(ctx, "linkedin"),
-        x_lanes=_pillar_lines(ctx, "x"), stances=_stance_lines(ctx),
+        x_lanes=(_pillar_lines(ctx, "x") if ctx.settings.platform_enabled("x")
+                 else '(X is switched off: "x" is always "none".)'), stances=_stance_lines(ctx),
         feedback=feedback.render(feedback.recent_feedback(ctx, notes_first=True)),
         linkedin_affairs=", ".join(ctx.settings.affairs.linkedin_allowed_topics[:4]),
         linkedin_keys=li_keys, x_keys=x_keys, input_json=payload)

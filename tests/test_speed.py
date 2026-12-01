@@ -87,17 +87,17 @@ def test_cards_are_drafted_several_at_a_time_and_reach_the_desk_in_batches(make_
     ctx = make_ctx(providers=fake_providers(draft=handler))
     ctx.settings.drafting.editor_pass = False
     res = deliver.morning_delivery(ctx)
-    assert res["counts"] == {"linkedin": 5, "x": 10}
+    assert res["counts"] == {"linkedin": 10, "x": 10}
     cards = ctx.store.select("cards", "delivery_id = ?", (res["id"],))
     assert all(c["status"] in ("suggested", "needs_input", "blocked") for c in cards)
     assert 1 < state["most"] <= ctx.settings.drafting.parallel  # in parallel, never more than the setting
     lines = calls.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "pbs: checkpoint (3 of 15 cards drafted)" and len(lines) == 3  # 3, 8, 13 of 15
+    assert lines[0] == "pbs: checkpoint (3 of 20 cards drafted)" and len(lines) == 4  # 3, 8, 13, 18 of 20
     desk = json.loads((ctx.data_root / "desk" / "desk.json").read_text(encoding="utf-8"))
     assert any(c.get("delivery_id") == res["id"] for c in desk["cards"])  # the desk had cards before the end
     # Same cards, same order, as one at a time.
     ranks = {c["platform"]: sorted(x["rank"] for x in cards if x["platform"] == c["platform"]) for c in cards}
-    assert ranks == {"linkedin": [1, 2, 3, 4, 5], "x": list(range(1, 11))}
+    assert ranks == {"linkedin": list(range(1, 11)), "x": list(range(1, 11))}
 
 
 def test_without_a_checkpoint_command_nothing_is_pushed_mid_run(make_ctx, monkeypatch):

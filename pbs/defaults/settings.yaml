@@ -20,13 +20,16 @@ delivery:
 platforms:
   linkedin:
     enabled: true
-    slots: 5
-    min_slots: 3
+    # Ten cards a morning to choose from (1 Dec 2026), at least five from the agentic AI and automation lane.
+    slots: 10
+    min_slots: 6
     max_interview_per_day: 1
     char_limit: 3000
     fold_chars: 210
   x:
-    enabled: true
+    # Switched off on 1 Dec 2026: no X cards, scout, editor, writer or X searches. His past X posts stay in
+    # History and Insights; Settings → Platforms → "Post to X" turns it back on with everything below.
+    enabled: false
     slots: 10
     min_slots: 6
     max_interview_per_day: 1
@@ -48,9 +51,33 @@ formats:
 
 strategy:
   linkedin:
+    agentic:
+      label: Agentic AI & automation
+      weight: 0.50
+      mode: external
+      # At least five of the ten every morning (when the day has five worthwhile stories).
+      min_per_day: 5
+      # News is drafted as just the news, ending on a marked spot for his take; research is explained.
+      take: his
+      formats: [li_text]
+      scouts: [tech, startups, buzz]
+      description: >-
+        AI agents and automation in practice, in every industry: RPA and intelligent automation, agentic workflows
+        and agentic systems, agent architecture and frameworks, evals, MCP and tool use, process mining and
+        orchestration. The news (launches, funding, adoption, vendor moves), the research (papers, benchmarks,
+        evals) and the implementation (how teams built and run agents and automations, what broke).
+      keywords: [agentic, agentic ai, ai agent, ai agents, agent, agents, multi-agent, multi agent, autonomous agent,
+        agent framework, agent architecture, agentic workflow, agentic workflows, agentic system, agentic systems,
+        orchestration, workflow automation, process automation, business process automation, intelligent automation,
+        hyperautomation, rpa, robotic process automation, automation, automate, automated, bots, process mining,
+        task mining, document processing, intelligent document processing, idp, evals, eval, evaluation,
+        evaluations, agent benchmark, tool use, tool calling, function calling, mcp, model context protocol, a2a,
+        langgraph, langchain, crewai, autogen, llamaindex, openai agents, agents sdk, computer use, browser agent,
+        coding agent, uipath, automation anywhere, power automate, blue prism, copilot studio, agentforce,
+        servicenow, workato, zapier, n8n, camunda, celonis, appian, pega, guardrails, human in the loop, observability]
     receipts:
       label: Firsthand receipts
-      weight: 0.25
+      weight: 0.10
       mode: interview
       formats: [li_text]
       scouts: [tech]
@@ -63,36 +90,36 @@ strategy:
         power automate, blue prism, process mining, orchestration, adoption, roi, governance, production]
     research:
       label: Research and state of the art
-      weight: 0.20
+      weight: 0.15
       mode: external
       formats: [li_text]
       scouts: [tech]
       description: >-
         New papers, benchmarks, model and agent capabilities, and techniques moving from labs into practice,
         explained plainly: what's new, why it matters and for whom.
-      keywords: [paper, arxiv, research, researchers, benchmark, study, dataset, evaluation, evals, reasoning,
+      keywords: [paper, arxiv, research, researchers, benchmark, study, dataset, reasoning,
         architecture, training, fine-tuning, rlhf, alignment, interpretability, scaling, inference, state of the art,
-        technique, method, open-weights, reinforcement learning, tool use, long context, multimodal, distillation,
+        technique, method, open-weights, reinforcement learning, long context, multimodal, distillation,
         hugging face, preprint, lab]
     industry:
-      label: Industry news, with a take
-      weight: 0.20
+      label: Industry news
+      weight: 0.15
       mode: external
+      # Just the news: the facts, then a marked spot where he writes the take himself.
+      take: his
       formats: [li_text]
       scouts: [tech, startups, buzz]
       description: >-
-        The whole AI and automation industry: labs and model releases, AI startups and funding, big-tech moves,
-        enterprise adoption, regulation, compute and infrastructure, and automation vendors (Automation Anywhere,
-        UiPath, Power Automate). Each gets an analytical take that fits the story itself (the technology, the
-        business, the market, the people using it, or the policy), not always enterprise or process automation.
+        The wider AI industry: labs and model releases, AI startups and funding, big-tech moves, enterprise adoption,
+        regulation, compute and infrastructure. Reported as news (what happened, the facts and numbers, who it
+        affects), with the take left for Ankit to write.
       keywords: [launch, launches, released, release, announces, raises, funding, valuation, acquisition, acquires,
         partnership, earnings, revenue, layoffs, regulation, policy, ai act, lawsuit, antitrust, compute, gpu, nvidia,
         data center, datacenter, chips, openai, anthropic, google, deepmind, microsoft, meta, amazon, aws, apple, xai,
-        mistral, deepseek, pricing, uipath, automation anywhere, power automate, copilot, agentforce, salesforce,
-        servicenow, digital public infrastructure, indiaai]
+        mistral, deepseek, pricing, copilot, salesforce, digital public infrastructure, indiaai]
     learning:
       label: Learning in public
-      weight: 0.15
+      weight: 0.05
       mode: interview
       formats: [li_text]
       scouts: [tech]
@@ -103,7 +130,7 @@ strategy:
         prompting, forward deployed, coding agent, claude code, cursor, workflow builder]
     humor:
       label: Tech humour
-      weight: 0.20
+      weight: 0.05
       mode: external
       # No funny post is forced into the morning (his analytics: the funny posts did worst); the lane's weight
       # decides. Set to 1 for one every day.
@@ -218,8 +245,8 @@ agents:
   # report (the Scouts page); the writers review it and plan each draft. Drafts come first: when fewer model calls
   # than the drafts plus `reserve` are left, the agents are skipped and the set is made the plain way.
   enabled: true
-  candidates: 14
-  opportunities: 8
+  candidates: 20
+  opportunities: 12
   probes: 5
   reserve: 6
   # Each platform's editor (pbs/agents/editor.py) orders the morning set inside your lane mix, may swap a pick for a
@@ -287,7 +314,7 @@ scouting:
   dedup_window_days: 7
   lookback_hours: {tech: 72, affairs: 48, startups: 72, life: 168, humor: 72, ideas: 72, buzz: 48}
   cluster_threshold: 0.32
-  # Topics per platform sent to triage (in batches): enough to fill ten X slots after triage drops some.
+  # Topics per platform sent to triage (in batches): enough to fill the ten LinkedIn slots after triage drops some.
   shortlist_per_platform: 18
   # Of those, at least this many from a scout when it has any (what people are talking about, not only the news).
   shortlist_seats: {buzz: 5}
@@ -428,7 +455,7 @@ weekly_batch:
   evergreen_cards: {linkedin: 1, x: 2}
 
 llm:
-  # A morning set of 15 cards is about 20 calls (triage, drafts) plus up to 12 editor passes.
+  # A morning set of 10 cards is about 15 calls (triage, drafts) plus up to 12 editor passes.
   daily_cap: 100
   max_calls_per_run: 60
   personal_allow_training_fallback: true

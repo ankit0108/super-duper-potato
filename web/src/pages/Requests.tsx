@@ -1,3 +1,4 @@
+import { xOn } from "@/lib/platforms";
 import { useState } from "react";
 import { Loader2, Search, X } from "lucide-react";
 import type { RequestRow } from "@/types";
@@ -53,8 +54,10 @@ export function Requests() {
   const tz = useTz();
   const [query, setQuery] = useState("");
   const [notes, setNotes] = useState("");
+  const withX = xOn(view);
   const [li, setLi] = useState(2);
-  const [x, setX] = useState(3);
+  const [xWanted, setX] = useState(3);
+  const x = withX ? xWanted : 0; // X switched off (Settings → Platforms): LinkedIn drafts only
   const requests = view?.requests ?? [];
   const cards = new Map((view?.cards ?? []).map((c) => [c.id, c]));
 
@@ -62,7 +65,7 @@ export function Requests() {
     const q = query.trim();
     if (q.length < 2 || li + x === 0) return;
     act(
-      { type: "request.create", request_id: newId("req"), query: q, platforms: { linkedin: li, x }, notes: notes.trim() || null },
+      { type: "request.create", request_id: newId("req"), query: q, platforms: withX ? { linkedin: li, x } : { linkedin: li }, notes: notes.trim() || null },
       { toast: "On it. Searching beyond the daily sources and drafting; results in a few minutes." },
     );
     setQuery("");
@@ -92,7 +95,7 @@ export function Requests() {
           <Field label="Angle or notes (optional)" htmlFor="rq-n" hint="What you mean or want, for example “automation tools for manual business processes, not robotics”. The search and the drafter both use it.">
             <Textarea id="rq-n" value={notes} onChange={(e) => setNotes(e.target.value)} minRows={2} />
           </Field>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Platforms">
+          {withX && <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Platforms">
             <span className="mr-1 text-[13px] font-medium">Drafts for</span>
             {PRESETS.map((pr) => (
               <button
@@ -111,7 +114,7 @@ export function Requests() {
                 {pr.label}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="flex flex-wrap items-end gap-6">
             <div className="space-y-1.5">
               <span className="flex items-center gap-1.5 text-[13px] font-medium">
@@ -119,12 +122,14 @@ export function Requests() {
               </span>
               <Stepper label="LinkedIn drafts" value={li} onChange={setLi} max={5} />
             </div>
-            <div className="space-y-1.5">
-              <span className="flex items-center gap-1.5 text-[13px] font-medium">
-                <PlatformMark platform="x" className="size-4 text-[9px]" /> X drafts
-              </span>
-              <Stepper label="X drafts" value={x} onChange={setX} max={5} />
-            </div>
+            {withX && (
+              <div className="space-y-1.5">
+                <span className="flex items-center gap-1.5 text-[13px] font-medium">
+                  <PlatformMark platform="x" className="size-4 text-[9px]" /> X drafts
+                </span>
+                <Stepper label="X drafts" value={xWanted} onChange={setX} max={5} />
+              </div>
+            )}
             <Button type="submit" variant="primary" icon={<Search className="size-4" />} disabled={query.trim().length < 2 || li + x === 0} className="ml-auto">
               Search and draft
             </Button>

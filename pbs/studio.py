@@ -49,17 +49,22 @@ def kit(ctx: Ctx) -> dict[str, Any]:
     tags = s.hashtags
     hashtag_rule = (f"LinkedIn {tags.linkedin.min} to {tags.linkedin.max}, X at most {tags.x.max}: one or two broad "
                     "tags people follow and the rest specific to the post, CamelCase") if tags.enabled else "[] (none)"
-    pillars = {pl: {k: p.label for k, p in s.pillars(pl).items()} for pl in ("linkedin", "x")}
+    on = [pl for pl in ("linkedin", "x") if s.platform_enabled(pl)] or ["linkedin"]
+    all_pillars = {pl: {k: p.label for k, p in s.pillars(pl).items()} for pl in ("linkedin", "x")}
+    pillars = {pl: all_pillars[pl] for pl in on}
     instructions = prompting.render(
         "studio", display_name=s.display_name, thread_min=s.platforms.x.thread_min,
         thread_max=s.platforms.x.thread_max, x_limit=s.x_char_limit(), hashtags=hashtag_rule,
-        linkedin_pillars=", ".join(pillars["linkedin"]), x_pillars=", ".join(pillars["x"]),
+        linkedin_pillars=", ".join(all_pillars["linkedin"]), x_pillars=", ".join(all_pillars["x"]),
         linkedin=_style_block(ctx, "linkedin"), x=_style_block(ctx, "x"),
         post_types="\n".join(f"- {k} ({posttypes.LABELS.get(k, k)}): {v}"
                              for k, v in draft.POST_TYPE_INSTRUCTIONS.items()),
         x_funny=s.humor.x_max_chars, cliches=", ".join(f'"{c.strip()}"' for c in s.humor.cliches[:40]) or "(none)",
         funny_examples=" | ".join(f'"{textutil.truncate(e, 200)}"' for e in s.humor.examples[:5]) or "(none yet)",
         visual_kinds="\n".join(f"  - {k}: {rule}" for k, rule in visuals.KIND_RULES.items() if k != "image"))
+    if "x" not in on:
+        instructions += ("\n\nX is switched off: every post is for LinkedIn (\"platform\": \"linkedin\", \"format\": "
+                         "\"li_text\"), even when asked about X; say so in one line if he asks for an X post.")
     return {
         "version": prompting.version("system", "studio"),
         "system": draft._system(ctx) + "\n\n" + instructions,

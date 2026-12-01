@@ -1,3 +1,4 @@
+import { onPlatforms, platformOn, xOn } from "@/lib/platforms";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarClock, CheckCircle2, Inbox, Loader2, Sparkles } from "lucide-react";
 import type { Card, Platform } from "@/types";
@@ -21,7 +22,7 @@ function RunnerUps() {
   const view = useView();
   const today = useToday();
   const act = useDesk((s) => s.act);
-  const rows = runnerUps(view?.editor_slates, today);
+  const rows = runnerUps(view?.editor_slates, today).filter(({ slate }) => platformOn(view, slate.platform));
   if (!rows.length) return null;
   return (
     <Section id="sec-runners" title="Also on the editor's list" count={rows.length} hint="Not drafted yet: Draft this writes one in a few minutes">
@@ -114,7 +115,10 @@ export function Board() {
   const today = useToday();
   const now = useNow(60_000);
   useBoardKeys();
-  const sections = useMemo(() => boardSections(view, today, tz, prefs.platform), [view, today, tz, prefs.platform]);
+  const withX = xOn(view);
+  // With X switched off there's no platform filter: saved or edited X cards still show in their sections.
+  const filter = withX ? prefs.platform : "all";
+  const sections = useMemo(() => boardSections(view, today, tz, filter), [view, today, tz, filter]);
   // A set still being drafted (the run sends cards in batches): how far along it is.
   const drafting = useMemo(() => draftingProgress(view?.cards ?? [], today), [view, today]);
 
@@ -145,8 +149,8 @@ export function Board() {
       ))}
     </div>
   );
-  const platforms: Platform[] = prefs.platform === "all" ? ["linkedin", "x"] : [prefs.platform];
-  const todayCount = sections.today.linkedin.length + sections.today.x.length;
+  const platforms: Platform[] = !withX ? ["linkedin"] : prefs.platform === "all" ? ["linkedin", "x"] : [prefs.platform];
+  const todayCount = sections.today.linkedin.length + (withX ? sections.today.x.length : 0);
 
   return (
     <div>
@@ -161,7 +165,7 @@ export function Board() {
             <CalendarClock className="size-4" aria-hidden />
             {deliveredToday ? (
               <>
-                Delivered {formatTime(delivery.delivered_at, tz)} · {delivery.counts?.linkedin ?? 0} LinkedIn · {delivery.counts?.x ?? 0} X
+                Delivered {formatTime(delivery.delivered_at, tz)} · {delivery.counts?.linkedin ?? 0} LinkedIn{withX ? ` · ${delivery.counts?.x ?? 0} X` : ""}
                 {delivery.degraded && <Badge tone="warn">Some drafts skipped (free-tier limits)</Badge>}
               </>
             ) : next ? (
@@ -176,7 +180,7 @@ export function Board() {
             {freshPending ? "Getting fresh posts…" : "Get fresh posts"}
           </Button>
           <div className="flex items-center gap-2 text-[13px]" aria-label="Posted today">
-            {(["linkedin", "x"] as const).map((p) => (
+            {onPlatforms(view).map((p) => (
               <span key={p} className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2 py-1">
                 <PlatformMark platform={p} className="size-4 text-[9px]" />
                 {sections.postedToday[p] > 0 ? (
@@ -189,16 +193,18 @@ export function Board() {
               </span>
             ))}
           </div>
-          <Segmented
-            label="Platform"
-            value={prefs.platform}
-            onChange={(v) => setPrefs({ platform: v })}
-            items={[
-              { value: "all", label: "All", count: sections.counts.all },
-              { value: "linkedin", label: "LinkedIn", count: sections.counts.linkedin },
-              { value: "x", label: "X", count: sections.counts.x },
-            ]}
-          />
+          {withX && (
+            <Segmented
+              label="Platform"
+              value={prefs.platform}
+              onChange={(v) => setPrefs({ platform: v })}
+              items={[
+                { value: "all", label: "All", count: sections.counts.all },
+                { value: "linkedin", label: "LinkedIn", count: sections.counts.linkedin },
+                { value: "x", label: "X", count: sections.counts.x },
+              ]}
+            />
+          )}
         </div>
       </header>
 

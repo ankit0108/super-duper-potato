@@ -123,7 +123,7 @@ class _ResearchOut(BaseModel):
 
 def _articles(ctx: Ctx) -> list[dict[str, Any]]:
     jobs = [FetchJob(key=f"{platform}:{i}", url=gnews_search_url(q, "en", "US"))
-            for platform, qs in QUERIES.items() for i, q in enumerate(qs)]
+            for platform, qs in QUERIES.items() if ctx.settings.platform_enabled(platform) for i, q in enumerate(qs)]
     sc = ctx.settings.scouting
     results = asyncio.run(fetch_all(jobs, user_agent=sc.user_agent, timeout=sc.timeout_seconds, concurrency=4,
                                     transport=ctx.transport, **({"sleep": no_sleep} if ctx.transport is not None else {})))

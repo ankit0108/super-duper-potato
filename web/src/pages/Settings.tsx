@@ -107,14 +107,23 @@ function VolumeSection({ settings }: { settings: S }) {
           const set = (patch: S) => setV({ ...v, [k]: { ...p, ...patch } });
           return (
             <div key={k} className="space-y-3">
-              <Toggle checked={!!p.enabled} onChange={(b) => set({ enabled: b })} label={`${k === "li" ? "LinkedIn" : "X"} cards`} />
-              <div className="grid grid-cols-2 gap-3">
-                <NumberField id={`${k}-slots`} label="Cards per morning" value={p.slots} min={1} max={k === "li" ? 6 : 10} onChange={(n) => set({ slots: n })} />
+              {k === "li" ? (
+                <Toggle checked={!!p.enabled} onChange={(b) => set({ enabled: b })} label="LinkedIn cards" />
+              ) : (
+                <Toggle
+                  checked={!!p.enabled}
+                  onChange={(b) => set({ enabled: b })}
+                  label="Post to X"
+                  description="Off: no X cards, X scout, editor or writer, and no X searches. Your past X posts stay in History and Insights."
+                />
+              )}
+              {(k === "li" || p.enabled) && <div className="grid grid-cols-2 gap-3">
+                <NumberField id={`${k}-slots`} label="Cards per morning" value={p.slots} min={1} max={k === "li" ? 12 : 10} onChange={(n) => set({ slots: n })} />
                 <NumberField id={`${k}-min`} label="Minimum when quota is short" value={p.min_slots} min={1} max={p.slots} onChange={(n) => set({ min_slots: n })} />
                 <NumberField id={`${k}-int`} label="Needs-input cards per day" value={p.max_interview_per_day} min={0} max={3} onChange={(n) => set({ max_interview_per_day: n })} />
                 {k === "x" && <NumberField id="x-reply" label="Reply-angle slots" value={p.reply_slots} min={0} max={6} onChange={(n) => set({ reply_slots: n })} />}
-              </div>
-              {k === "x" && (
+              </div>}
+              {k === "x" && !!p.enabled && (
                 <>
                   <NumberField id="x-until" label="Reply angles until followers reach" value={p.reply_until_followers} min={0} onChange={(n) => set({ reply_until_followers: n })} />
                   <Toggle checked={!!p.premium} onChange={(b) => set({ premium: b })} label="X Premium" description="Allows posts longer than 280 characters." />
@@ -354,9 +363,11 @@ function StrategySection({ settings }: { settings: S }) {
     return out;
   }, [settings]);
   const [w, setW, dirty] = useDraft(initial);
+  // Lanes of a platform that's switched off (X, since 1 Dec 2026) aren't shown or saved.
+  const shown = (["linkedin", "x"] as const).filter((p) => settings.platforms?.[p]?.enabled !== false);
   const save = () => {
     const patch: S = { strategy: {} };
-    for (const p of ["linkedin", "x"]) {
+    for (const p of shown) {
       const total = Object.values(w[p]).reduce((a, b) => a + b, 0) || 1;
       patch.strategy[p] = Object.fromEntries(Object.entries(w[p]).map(([k, v]) => [k, { weight: Math.round((v / total) * 1000) / 1000 }]));
     }
@@ -364,8 +375,8 @@ function StrategySection({ settings }: { settings: S }) {
   };
   return (
     <Section id="strategy" title="Pillars and lanes" description="Starting weights for the mix. They're priors: the learner moves the actual mix with evidence. Weights are normalised to 100%." onSave={save} dirty={dirty} pending={pending}>
-      <div className="grid gap-6 md:grid-cols-2">
-        {(["linkedin", "x"] as const).map((p) => {
+      <div className={shown.length > 1 ? "grid gap-6 md:grid-cols-2" : "grid gap-6"}>
+        {shown.map((p) => {
           const total = Object.values(w[p] ?? {}).reduce((a, b) => a + b, 0) || 1;
           return (
             <div key={p}>
@@ -375,7 +386,13 @@ function StrategySection({ settings }: { settings: S }) {
                   <li key={k} className="flex items-center gap-3">
                     <label htmlFor={`w-${p}-${k}`} className="min-w-0 flex-1 text-[13.5px]">
                       {pillar.label}
-                      <span className="block text-[12px] text-muted">{pillar.mode === "interview" ? "Interview mode" : "Drafted from sources"}</span>
+                      <span className="block text-[12px] text-muted">
+                        {[
+                          pillar.mode === "interview" ? "Interview mode" : "Drafted from sources",
+                          pillar.min_per_day ? `at least ${pillar.min_per_day} a day` : "",
+                          pillar.take === "his" ? "news without a take: you add yours" : "",
+                        ].filter(Boolean).join(" · ")}
+                      </span>
                     </label>
                     <Input id={`w-${p}-${k}`} type="number" min={0} max={100} value={w[p]?.[k] ?? 0} onChange={(e) => setW({ ...w, [p]: { ...w[p], [k]: Math.max(0, Number(e.target.value)) } })} className="w-20" />
                     <span className="w-12 text-right text-[12px] text-muted tabular-nums">{Math.round(((w[p]?.[k] ?? 0) / total) * 100)}%</span>

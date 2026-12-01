@@ -56,15 +56,16 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 
 class LinkedInPlatform(_Strict):
     enabled: bool = True
-    slots: int = Field(5, ge=1, le=6)
-    min_slots: int = Field(3, ge=1, le=6)
+    slots: int = Field(10, ge=1, le=12)
+    min_slots: int = Field(6, ge=1, le=12)
     max_interview_per_day: int = Field(1, ge=0, le=3)
     char_limit: int = Field(3000, ge=500, le=3000)
     fold_chars: int = Field(210, ge=80, le=400)
 
 
 class XPlatform(_Strict):
-    enabled: bool = True
+    # Switched off on 1 Dec 2026: no X cards, agents or searches; his X history stays (Settings → Platforms).
+    enabled: bool = False
     slots: int = Field(10, ge=1, le=10)
     min_slots: int = Field(6, ge=1, le=10)
     max_interview_per_day: int = Field(1, ge=0, le=3)
@@ -96,8 +97,11 @@ class Pillar(_Strict):
     scouts: list[str] = []
     description: str = ""
     keywords: list[str] = []
-    # Morning slots kept for this pillar's best card (LinkedIn's tech humour: at least one funny post a day).
-    min_per_day: int = Field(0, ge=0, le=3)
+    # Morning slots kept for this pillar's best cards (LinkedIn's agentic AI and automation: at least five a day).
+    min_per_day: int = Field(0, ge=0, le=10)
+    # "his": a news story in this lane is drafted as just the news, ending on a marked spot for his take
+    # (draft.TAKE_LINE); research is still explained. "drafted": the draft carries a take.
+    take: Literal["drafted", "his"] = "drafted"
     # The kinds of post the pillar makes (key: label), such as a funny take or a quote: see draft.POST_TYPES.
     post_types: dict[str, str] = {}
 
@@ -134,8 +138,8 @@ class Agents(_Strict):
     """A scout and a writer for each platform (pbs/agents). The scouts search, score the day's stories for how far
     they could travel on their platform and write a report; the writers review it and plan each draft."""
     enabled: bool = True
-    candidates: int = Field(14, ge=4, le=24)  # stories each scout scores
-    opportunities: int = Field(8, ge=3, le=12)  # shown in its report
+    candidates: int = Field(20, ge=4, le=24)  # stories each scout scores
+    opportunities: int = Field(12, ge=3, le=12)  # shown in its report
     probes: int = Field(5, ge=0, le=8)  # searches each scout plans a morning (needs the search key)
     # Skipped when fewer model calls than the day's drafts plus this are left: drafts come first.
     reserve: int = Field(6, ge=0, le=40)
@@ -536,6 +540,18 @@ MIGRATIONS: dict[str, list[tuple[tuple[str, ...], Any, Any]]] = {
         (("platforms", "x", "min_slots"), 4, 6),
         (("llm", "daily_cap"), 60, 100),
         (("llm", "max_calls_per_run"), 45, 60),
+    ],
+    # 1 Dec 2026: X switched off; ten LinkedIn cards a morning.
+    "2026-12-linkedin-ten": [
+        (("platforms", "linkedin", "slots"), 5, 10),
+        (("platforms", "linkedin", "min_slots"), 3, 6),
+        (("platforms", "x", "enabled"), True, False),
+        # The lanes' starting weights, where they're still the old defaults (the agentic lane takes half).
+        (("strategy", "linkedin", "receipts", "weight"), 0.25, 0.10),
+        (("strategy", "linkedin", "research", "weight"), 0.20, 0.15),
+        (("strategy", "linkedin", "industry", "weight"), 0.20, 0.15),
+        (("strategy", "linkedin", "learning", "weight"), 0.15, 0.05),
+        (("strategy", "linkedin", "humor", "weight"), 0.20, 0.05),
     ],
 }
 

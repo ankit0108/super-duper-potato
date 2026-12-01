@@ -1,3 +1,6 @@
+import { draftEditsOnly, takeLine } from "@/lib/guard";
+import { platformOn } from "@/lib/platforms";
+import { useDesk } from "@/state/store";
 import { useEffect, useState } from "react";
 import type { Card, FormatName, Platform } from "@/types";
 import { FORMAT_LABEL, REWRITE_CHIPS, pct } from "@/lib/format";
@@ -51,7 +54,12 @@ export function PostedDialog({
     }
   }, [open, text, tz, editingSeconds]);
   const urlOk = !url || !!safeUrl(url);
-  const ratio = baseline ? editRatio(baseline, withoutHashtags(final, tags)) : null;
+  const ratio = baseline
+    ? (() => {
+        const { base, mine } = draftEditsOnly(baseline, withoutHashtags(final, tags));
+        return editRatio(base, mine);
+      })()
+    : null;
   const isThread = card.format === "x_thread";
   const confirm = () => {
     const changedInDialog = final !== text;
@@ -76,7 +84,7 @@ export function PostedDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={confirm} disabled={!final.trim() || !urlOk}>
+          <Button variant="primary" onClick={confirm} disabled={!final.trim() || !urlOk || !!takeLine(final)}>
             Mark posted
           </Button>
         </>
@@ -90,6 +98,11 @@ export function PostedDialog({
         >
           <Textarea id="posted-text" value={final} onChange={(e) => setFinal(e.target.value)} minRows={6} />
         </Field>
+        {takeLine(final) && (
+          <p role="alert" className="rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-[13px] text-warn">
+            The “[Your take: …]” line is still in the text. Replace it with the take you posted, or remove it, before marking it posted.
+          </p>
+        )}
         {ratio != null && (
           <p className="text-[13px] text-muted">
             Edit ratio against the draft: <Badge tone={ratio < 0.15 ? "ok" : ratio < 0.4 ? "warn" : "neutral"}>{pct(ratio)}</Badge>
@@ -137,6 +150,7 @@ export function RewriteDialog({
   card: Card;
   onConfirm: (p: { note: string; chips: string[]; target_platform?: Platform; target_format?: FormatName }) => void;
 }) {
+  const view = useDesk((s) => s.view);
   const [chips, setChips] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [target, setTarget] = useState("");
@@ -202,7 +216,7 @@ export function RewriteDialog({
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Platform" htmlFor="rw-target">
             <Select id="rw-target" value={target} onChange={(e) => setTarget(e.target.value)}>
-              {TARGETS.filter((x) => x.platform !== card.platform || !x.platform).map((x) => (
+              {TARGETS.filter((x) => !x.platform || (x.platform !== card.platform && platformOn(view, x.platform))).map((x) => (
                 <option key={x.value} value={x.value}>
                   {x.label}
                 </option>

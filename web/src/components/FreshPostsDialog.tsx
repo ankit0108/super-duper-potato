@@ -1,3 +1,4 @@
+import { xOn } from "@/lib/platforms";
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import type { Platform } from "@/types";
@@ -19,12 +20,13 @@ export function FreshPostsDialog({ open, onClose }: { open: boolean; onClose: ()
   const prefs = useDesk((s) => s.prefs);
   const settings = view?.settings as Record<string, any> | undefined;
   const usual: Record<Platform, number> = { linkedin: settings?.platforms?.linkedin?.slots ?? 3, x: settings?.platforms?.x?.slots ?? 6 };
+  const withX = xOn(view);
   const [which, setWhich] = useState<"both" | Platform>("both");
   const [count, setCount] = useState<Count>("usual");
   const [find, setFind] = useState(true);
   useEffect(() => {
-    if (open) setWhich(prefs.platform === "all" ? "both" : prefs.platform);
-  }, [open, prefs.platform]);
+    if (open) setWhich(!withX ? "linkedin" : prefs.platform === "all" ? "both" : prefs.platform);
+  }, [open, prefs.platform, withX]);
 
   const platforms: Platform[] = which === "both" ? ["linkedin", "x"] : [which];
   const total = platforms.reduce((n, p) => n + (count === "usual" ? usual[p] : Number(count)), 0);
@@ -62,23 +64,25 @@ export function FreshPostsDialog({ open, onClose }: { open: boolean; onClose: ()
       }
     >
       <div className="space-y-4">
+        {withX && (
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Platforms</p>
+            <Segmented
+              label="Platforms"
+              value={which}
+              onChange={setWhich}
+              items={[
+                { value: "both", label: "Both" },
+                { value: "linkedin", label: "LinkedIn" },
+                { value: "x", label: "X" },
+              ]}
+            />
+          </div>
+        )}
         <div>
-          <p className="mb-1.5 text-sm font-medium">Platforms</p>
+          <p className="mb-1.5 text-sm font-medium">{withX ? "Cards per platform" : "Cards"}</p>
           <Segmented
-            label="Platforms"
-            value={which}
-            onChange={setWhich}
-            items={[
-              { value: "both", label: "Both" },
-              { value: "linkedin", label: "LinkedIn" },
-              { value: "x", label: "X" },
-            ]}
-          />
-        </div>
-        <div>
-          <p className="mb-1.5 text-sm font-medium">Cards per platform</p>
-          <Segmented
-            label="Cards per platform"
+            label={withX ? "Cards per platform" : "Cards"}
             value={count}
             onChange={setCount}
             items={[
