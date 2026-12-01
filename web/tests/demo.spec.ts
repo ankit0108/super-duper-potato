@@ -44,7 +44,10 @@ test.afterEach(async ({ page }) => {
 
 test("the board shows today's set in rank order, this week's cards and what's done", async ({ page }) => {
   await expect(page.getByText(/Delivered \d{1,2}:\d{2}/)).toBeVisible();
-  await expect(todaySection(page).locator("[data-tile]")).toHaveCount(15);
+  // Ten LinkedIn cards a morning (one skipped by the demo), and nothing for X: it's switched off.
+  await expect(todaySection(page).locator("[data-tile]")).toHaveCount(liveToday());
+  await expect(todaySection(page).getByRole("article", { name: /^X card:/ })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Platform" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /This week/ })).toBeVisible();
   await expect(doneSection(page).getByText("Already covered")).toBeVisible();
   await noSidewaysScroll(page);
@@ -55,17 +58,21 @@ test("edit a draft, swap the opening and mark it posted", async ({ page }) => {
   const editor = page.getByRole("textbox", { name: "LinkedIn post" });
   await expect(editor).toBeVisible();
   await page.getByRole("button", { name: "Use opening 2" }).click();
-  await editor.press("End");
-  await editor.pressSequentially(" Worth watching.");
+  // A just-news draft ends on the spot for his take: Posted waits until it's replaced.
   await page.getByRole("button", { name: "Posted", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Mark as posted" });
-  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText("[Your take: …]");
+  await expect(dialog.getByRole("button", { name: "Mark posted" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await editor.fill((await editor.inputValue()).replace(/\[Your take:[^\]]*\]/, "Approvals were the slow part for us, not the model. Worth watching."));
+  await page.getByRole("button", { name: "Posted", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Mark posted" }).click();
   await expect(page.getByText(/Posted\. You changed \d+% of the draft/)).toBeVisible();
 
   await page.goto("/#/");
   await expect(doneSection(page).getByText("Posted", { exact: true })).toBeVisible();
-  await expect(todaySection(page).locator("[data-tile]")).toHaveCount(14);
+  await expect(todaySection(page).locator("[data-tile]")).toHaveCount(liveToday() - 1);
   await page.goto("/#/metrics");
   await expect(page.getByRole("button", { name: "Add numbers" }).first()).toBeVisible();
 });
@@ -198,17 +205,17 @@ test("“Other…” asks why on a tap, from the card page too", async ({ page }
 });
 
 test("get fresh posts: a new set lands on top of today's picks", async ({ page }) => {
-  const firstX = (await todaySection(page).getByRole("article", { name: /^X card:/ }).first().getAttribute("aria-label"))!;
+  const first = (await todaySection(page).getByRole("article", { name: /^LinkedIn card:/ }).first().getAttribute("aria-label"))!;
   await page.getByRole("button", { name: "Get fresh posts" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Get fresh posts" });
-  await dialog.getByRole("radio", { name: "X", exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "X", exact: true })).toHaveCount(0); // X is switched off
   await dialog.getByRole("radio", { name: "2", exact: true }).click();
   await dialog.getByRole("button", { name: "Get 2 fresh posts" }).click();
   await expect(page.getByText("Getting 2 fresh posts. They land on top of Today's picks as they're drafted: the first in a minute or two.")).toBeVisible();
   await expect(page.getByText("2 new posts are ready on the board.")).toBeVisible();
   await expect(todaySection(page).getByText(/^Fresh set/)).toBeVisible();
-  const xTiles = todaySection(page).getByRole("article", { name: /^X card:/ });
-  await expect(xTiles.nth(2)).toHaveAttribute("aria-label", firstX); // the morning set now follows the fresh one
+  const tiles = todaySection(page).getByRole("article", { name: /^LinkedIn card:/ });
+  await expect(tiles.nth(2)).toHaveAttribute("aria-label", first); // the morning set now follows the fresh one
   await noSidewaysScroll(page);
 });
 
@@ -223,9 +230,14 @@ test("a newer deployed desk is noticed and offered as a reload, and System shows
   await expect(page.getByText("The desk was updated. Reload to get the new version (your edits are kept).")).toBeVisible();
 });
 
-type DemoCard = { title: string; platform: string; status: string; mode?: string; draft?: unknown; brief?: { job?: string } | null; questions?: unknown[]; delivery_id?: string | null; post_type?: string | null; alternatives?: string[]; trending?: { on: string } | null; llm?: { edit?: { kept?: boolean; before?: number } | null } | null; attachments?: Array<{ origin?: string; kind?: string }> };
+type DemoCard = { title: string; platform: string; status: string; pillar?: string; mode?: string; draft?: unknown; brief?: { job?: string } | null; questions?: unknown[]; delivery_id?: string | null; post_type?: string | null; alternatives?: string[]; trending?: { on: string } | null; llm?: { edit?: { kept?: boolean; before?: number } | null } | null; attachments?: Array<{ origin?: string; kind?: string }> };
 /** The demo's own data (the pipeline's output), to find a card by what happened to it rather than by its title. */
 const demoDesk = () => JSON.parse(readFileSync("public/demo/desk.json", "utf-8")) as { delivery?: { id: string }; cards: DemoCard[] };
+/** Today's morning cards still open on the board. */
+function liveToday(): number {
+  const desk = demoDesk();
+  return desk.cards.filter((c) => c.delivery_id === desk.delivery?.id && ["suggested", "editing", "needs_input", "blocked"].includes(c.status)).length;
+}
 
 test("writing that sounds like AI is flagged as you type, and the editor pass shows what it fixed", async ({ page }) => {
   // A LinkedIn card in today's set whose draft came back with one tell ("Here's why:"), which the editor pass took out.
@@ -247,49 +259,32 @@ test("writing that sounds like AI is flagged as you type, and the editor pass sh
   await expect(page.getByText("Sounds like AI", { exact: true }).filter({ visible: true })).toHaveCount(1);
 });
 
-test("a Bihar story from history arrives as its own kind of X post, not as news", async ({ page }) => {
-  await todaySection(page).getByRole("article", { name: /^X card: Vikramashila/ }).click();
-  await expect(page.getByText("Story, history to now").filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByText("A story from history to now, not today's news.").filter({ visible: true }).first()).toBeVisible();
-  await page.goto("/#/sources");
-  await page.getByRole("tab", { name: /^Affairs/ }).click();
-  await expect(page.getByText("Wikipedia: Bihar, history to now").filter({ visible: true }).first()).toBeVisible();
-});
-
-test("funny posts, quotes and thoughts arrive with a badge saying which kind", async ({ page }) => {
+test("a funny post arrives with a badge saying which kind", async ({ page }) => {
   const desk = demoDesk();
   const today = desk.cards.filter((c) => c.delivery_id === desk.delivery?.id && c.status === "suggested");
   // Funny posts come from real stories now, written in the writers' room (the generic premises are off).
   const funny = today.find((c) => c.platform === "linkedin" && c.post_type === "funny_take" && (c.alternatives?.length ?? 0) > 0);
-  const quote = today.find((c) => c.platform === "x" && c.post_type === "quote");
-  const thought = today.find((c) => c.platform === "x" && c.post_type === "thought");
-  expect(funny && quote && thought, "the demo's morning has a funny LinkedIn post, a quote and a thought").toBeTruthy();
+  expect(funny, "the demo's morning has a funny LinkedIn post").toBeTruthy();
   const funnyTile = todaySection(page).getByRole("article", { name: `LinkedIn card: ${funny!.title}` });
   await expect(funnyTile.getByText("Tech humour")).toBeVisible();
   await expect(funnyTile.getByText("Funny take")).toBeVisible();
-  await expect(todaySection(page).getByRole("article", { name: `X card: ${thought!.title}` }).getByText("Thought", { exact: true })).toBeVisible();
-  const quoteTile = todaySection(page).getByRole("article", { name: `X card: ${quote!.title}` });
-  await expect(quoteTile.getByText("Quote", { exact: true })).toBeVisible();
-  await quoteTile.click();
-  await expect(page.getByText("A quote, found word for word on Wikiquote; not news.").filter({ visible: true }).first()).toBeVisible();
-  await page.goto("/#/sources");
-  await page.getByRole("tab", { name: /^Ideas/ }).click();
-  await expect(page.getByText("Wikiquote: quotes worth sharing").filter({ visible: true }).first()).toBeVisible();
 });
 
-test("a quote that no longer matches its source is flagged as you type", async ({ page }) => {
+test("news is just the news: the agentic lane keeps five of the ten, and a news card waits for your take", async ({ page }) => {
   const desk = demoDesk();
-  const quote = desk.cards.find((c) => c.delivery_id === desk.delivery?.id && c.status === "suggested" && c.platform === "x" && c.post_type === "quote");
-  await todaySection(page).getByRole("article", { name: `X card: ${quote!.title}` }).click();
-  const editor = page.getByRole("textbox", { name: "Single post text" });
-  const text = await editor.inputValue();
-  const altered = text.replace(/\u201c(\S+) /, "\u201cA $1 ");
-  expect(altered, "the draft opens with the quote").not.toBe(text);
+  const today = desk.cards.filter((c) => c.delivery_id === desk.delivery?.id);
+  expect(today.filter((c) => c.pillar === "agentic").length).toBeGreaterThanOrEqual(5);
+  const news = today.find((c) => c.status === "suggested" && /\[Your take:[^\]]*\]\s*$/.test((c.draft as { text?: string } | undefined)?.text ?? ""));
+  expect(news, "the demo's morning has a news card ending on the spot for a take").toBeTruthy();
+  const tile = todaySection(page).getByRole("article", { name: `LinkedIn card: ${news!.title}`, exact: true });
+  await expect(tile.getByText(/Agentic AI & automation|Industry news/).first()).toBeVisible();
+  await tile.click();
   await page.getByRole("tab", { name: "Checks" }).click();
   const live = page.locator("[aria-live=polite]").filter({ hasText: "Live checks", visible: true });
-  await expect(live.getByText(/Quote changed/)).toHaveCount(0);
-  await editor.fill(altered);
-  await expect(live.getByText("Quote changed: not word for word in the source")).toBeVisible();
+  await expect(live.getByText("Add your take")).toBeVisible();
+  const editor = page.getByRole("textbox", { name: "LinkedIn post" });
+  await editor.fill((await editor.inputValue()).replace(/\[Your take:[^\]]*\]/, "We saw the same in our claims queue."));
+  await expect(live.getByText("Add your take")).toHaveCount(0);
 });
 
 test("Insights shows AI tells per draft before and after the editor pass", async ({ page }) => {
@@ -313,7 +308,7 @@ test("edit an opening, write your own, and they go into the draft", async ({ pag
   await page.getByRole("textbox", { name: "Your own opening" }).fill("Last week I rebuilt a bot from scratch.");
   await page.getByRole("button", { name: "Add and use" }).click();
   await expect(editor).toHaveValue(/^Last week I rebuilt a bot from scratch\./);
-  await expect(page.getByText("Your own")).toBeVisible();
+  await expect(page.getByText("Your own", { exact: true })).toBeVisible();
 });
 
 test("hashtags are suggested as chips, and the ones you keep go out at the end of the post", async ({ page }) => {
@@ -331,7 +326,10 @@ test("hashtags are suggested as chips, and the ones you keep go out at the end o
   await expect(page.getByRole("button", { name: "Copy the first comment" })).toBeVisible();
   await page.getByRole("button", { name: "Posted", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Mark as posted" });
-  const lastLine = (await dialog.getByRole("textbox", { name: "Final text" }).inputValue()).trim().split("\n").pop()!.split(" ");
+  const finalText = dialog.getByRole("textbox", { name: "Final text" });
+  // His take goes where the just-news draft left the spot: it isn't counted as an edit of the draft.
+  await finalText.fill((await finalText.inputValue()).replace(/\[Your take:[^\]]*\]/, "Our team saw the same."));
+  const lastLine = (await finalText.inputValue()).trim().split("\n").pop()!.split(" ");
   expect(lastLine).toContain("#ProcessMining");
   expect(lastLine).not.toContain(dropped);
   await dialog.getByRole("button", { name: "Mark posted" }).click();
@@ -368,14 +366,6 @@ test.describe("copying and sharing", () => {
     expect(post.slice(draft.trimEnd().length)).toMatch(/^\n\n#\w+/);
   });
 
-  test("Copy draft on a thread copies the posts without numbers", async ({ page }) => {
-    await todaySection(page).getByRole("article", { name: /^X card:/ }).filter({ hasText: "Thread" }).first().click();
-    const posts = await page.getByRole("textbox", { name: /^Post \d+ of \d+$/ }).evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
-    await page.getByRole("checkbox", { name: "Add 1/n when copying" }).check();
-    await page.getByRole("button", { name: "Copy draft" }).click();
-    expect(await recorded(page, "copied")).toEqual([posts.join("\n\n")]);
-  });
-
   test("Open LinkedIn hands the post to LinkedIn's composer: the share sheet on a phone, the web composer otherwise", async ({ page }, testInfo) => {
     await todaySection(page).getByRole("article", { name: /^LinkedIn card:/ }).first().click();
     const draft = await page.getByRole("textbox", { name: "LinkedIn post" }).inputValue();
@@ -394,36 +384,19 @@ test.describe("copying and sharing", () => {
   });
 });
 
-test("move a card to the other platform from the Skip menu", async ({ page }) => {
-  const tile = todaySection(page).getByRole("article", { name: /^X card:/ }).first();
-  const title = (await tile.locator("h3").textContent())!;
+test("X is switched off: no moving or copying a card to X, and Settings has the switch to turn it back on", async ({ page }) => {
+  const tile = todaySection(page).getByRole("article", { name: /^LinkedIn card:/ }).first();
   await tile.getByRole("button", { name: "Skip" }).click();
-  await page.getByRole("menuitem", { name: /^Move to LinkedIn instead/ }).click();
-  await expect(page.getByText(/^Moving it to LinkedIn/)).toBeVisible();
-  await expect(page.getByText(/^Your LinkedIn version of “.+” is ready\.$/)).toBeVisible();
-  await expect(todaySection(page).getByRole("article", { name: `LinkedIn card: ${title}` }).getByText("Cross-post")).toBeVisible();
-  await expect(doneSection(page).getByRole("listitem").filter({ hasText: title }).getByText("Wrong platform")).toBeVisible();
-  await page.goto("/#/insights?tab=learning");
-  await expect(page.getByRole("listitem").filter({ hasText: title }).getByText("Moved to LinkedIn")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Cross-posts (last 30 days)" })).toBeVisible();
-});
-
-test("make an X version of a LinkedIn card, and the two link to each other", async ({ page }) => {
-  await todaySection(page).locator("[data-tile]").first().click();
-  // The card's own heading, once its page is open (not the board's, while it's still on screen).
+  await expect(page.getByRole("menuitem", { name: /^Move to X instead/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await tile.click();
   await expect(page).toHaveURL(/#\/card\//);
-  await expect(page.getByRole("button", { name: "Also for X" })).toBeVisible();
-  const title = (await page.getByRole("heading", { level: 1 }).textContent())!;
-  await page.getByRole("button", { name: "Also for X" }).click();
-  const dialog = page.getByRole("dialog", { name: "Make an X version" });
-  await dialog.getByLabel("Format on X").selectOption("x_thread");
-  await dialog.getByRole("button", { name: "Make the X version" }).click();
-  await expect(page.getByText(/^Making the X version/)).toBeVisible();
-  const ready = page.locator("[aria-live=polite] > div").filter({ hasText: /^Your X version of “.+” is ready\./ });
-  await ready.getByRole("button", { name: "Open" }).click();
-  await expect(page.getByText(/Cross-post of the LinkedIn card/)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-  await expect(page.getByRole("textbox", { name: /^Post 1 of/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Also for X" })).toHaveCount(0);
+  await page.goto("/#/settings");
+  await expect(page.getByRole("switch", { name: "Post to X" })).not.toBeChecked();
+  await expect(page.getByText("Cards per morning").first()).toBeVisible();
+  await page.goto("/#/studio");
+  await expect(page.getByRole("button", { name: "X post" })).toHaveCount(0);
 });
 
 test("the platform guide drafts follow, and researched changes wait for approval", async ({ page }) => {
@@ -480,7 +453,7 @@ test("an AI image for a post: made by the image service, headline drawn on it, d
 });
 
 test("a carousel can get an AI background", async ({ page }) => {
-  await todaySection(page).getByRole("article", { name: /^X card:/ }).first().click();
+  await todaySection(page).getByRole("article", { name: /^LinkedIn card: Small Models/ }).click();
   const panel = page.getByRole("region", { name: "Visual" });
   await panel.getByLabel("Kind").selectOption("carousel");
   await panel.getByRole("checkbox", { name: "Add an AI background" }).check();
@@ -499,7 +472,7 @@ test.describe("without an image service", () => {
       await route.fulfill({ json: { ...desk, images: { available: false, providers: [], used_today: 0, daily_limit: 20 } } });
     });
     await page.goto("/"); // a fresh load, still in demo mode
-    await todaySection(page).getByRole("article", { name: /^X card:/ }).nth(1).click();
+    await todaySection(page).getByRole("article", { name: /^LinkedIn card: Small Models/ }).click();
     const panel = page.getByRole("region", { name: "Visual" });
     await expect(panel.getByRole("option", { name: "AI image (set up first)" })).toBeDisabled();
     await expect(panel.getByText(/AI images need an image service: add the free CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN secrets/)).toBeVisible();
@@ -508,7 +481,7 @@ test.describe("without an image service", () => {
 });
 
 test("draw a flowchart for a post, edit its words and post it with the visual", async ({ page }) => {
-  await todaySection(page).getByRole("article", { name: /^X card:/ }).first().click();
+  await todaySection(page).getByRole("article", { name: /^LinkedIn card: Small Models/ }).click();
   const panel = page.getByRole("region", { name: "Visual" });
   await panel.getByLabel("Kind").selectOption("flow");
   await panel.getByRole("button", { name: "Create visual" }).click();
@@ -757,10 +730,8 @@ test("the scouts' reports: evidence apart from the scout's guess, and Draft this
   await spare.getByRole("button", { name: "Draft this" }).click();
   await expect(page.getByText("Drafting it now: the card will be on the board in a few minutes.")).toBeVisible();
   await expect(page.getByText("Drafting: it will be on the board in a few minutes").first()).toBeVisible();
-  // The X scout names who to reply to; what it passed on is listed with the reason.
-  await page.getByRole("radio", { name: "X scout" }).click();
-  await expect(page.getByText(/^Who to reply to:/).first()).toBeVisible();
-  await expect(page.getByRole("heading", { name: /^Passed on/ })).toBeVisible();
+  // Only the LinkedIn scout reports: X is switched off.
+  await expect(page.getByRole("radio", { name: "X scout" })).toHaveCount(0);
   await noSidewaysScroll(page);
   // A card the scout picked carries its read.
   await page.goto("/#/scouts");

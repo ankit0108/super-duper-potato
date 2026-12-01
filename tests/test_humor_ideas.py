@@ -138,18 +138,20 @@ def _daily_funny(ctx):
 
 def test_no_funny_post_is_forced_into_the_morning_by_default(make_ctx):
     ctx = make_ctx()
+    # No exploration slot either: the test is about slots kept for a lane, not the learner trying one.
+    ctx.settings.learning.explore_rate = ctx.settings.learning.explore_rate_cold_start = 0.0
     assert ctx.settings.strategy["linkedin"]["humor"].min_per_day == 0
     arms = bandit.compute_arms(ctx.store, ctx.settings)
-    cands = [_cand(i, ["research", "industry"][i % 2], 1.0 - i / 100) for i in range(10)]
+    cands = [_cand(i, ["agentic", "research", "industry", "agentic"][i % 4], 1.0 - i / 100) for i in range(20)]
     cands.append(_cand(99, "humor", 0.01, "observation"))
     picked = allocate(ctx, "linkedin", cands, arms, random.Random(3))
-    assert len(picked) == 5 and [c.pillar for c in picked].count("humor") == 0
+    assert len(picked) == 10 and [c.pillar for c in picked].count("humor") == 0
 
 
-def test_linkedin_gets_five_cards_with_at_least_one_funny_post_and_x_gets_ten(make_ctx):
+def test_linkedin_gets_ten_cards_with_at_least_one_funny_post_and_x_gets_ten(make_ctx):
     ctx = _daily_funny(make_ctx())
     res = deliver.morning_delivery(ctx)
-    assert res["counts"] == {"linkedin": 5, "x": 10}
+    assert res["counts"] == {"linkedin": 10, "x": 10}
     cards = ctx.store.select("cards", "delivery_id = ?", (res["id"],))
     li = [c for c in cards if c["platform"] == "linkedin"]
     funny = next(c for c in li if c["pillar"] == "humor")
@@ -196,11 +198,12 @@ def _cand(i, pillar, base, post_type=None, platform="linkedin"):
 
 def test_the_daily_funny_post_is_kept_even_when_it_ranks_last(make_ctx):
     ctx = _daily_funny(make_ctx())
+    ctx.settings.learning.explore_rate = ctx.settings.learning.explore_rate_cold_start = 0.0
     arms = bandit.compute_arms(ctx.store, ctx.settings)
-    cands = [_cand(i, ["research", "industry"][i % 2], 1.0 - i / 100) for i in range(10)]
+    cands = [_cand(i, ["agentic", "research", "industry", "agentic"][i % 4], 1.0 - i / 100) for i in range(20)]
     cands.append(_cand(99, "humor", 0.01, "observation"))
     picked = allocate(ctx, "linkedin", cands, arms, random.Random(3))
-    assert len(picked) == 5 and [c.pillar for c in picked].count("humor") == 1
+    assert len(picked) == 10 and [c.pillar for c in picked].count("humor") == 1
     # A small fresh set is what he asked for: no slot kept.
     fresh = allocate(ctx, "linkedin", cands, arms, random.Random(3), slots=2)
     assert [c.pillar for c in fresh].count("humor") == 0
@@ -232,7 +235,8 @@ def test_saved_slot_counts_move_to_the_new_defaults_once_and_only_if_untouched(m
                                         "llm": {"daily_cap": 60}})
     migrate_settings(ctx.store)
     saved = ctx.store.get_setting("overrides")
-    assert saved["platforms"]["linkedin"] == {"slots": 5, "min_slots": 3}
+    # 13 Oct: 3 → 5; 1 Dec: 5 → 10.
+    assert saved["platforms"]["linkedin"] == {"slots": 10, "min_slots": 6}
     assert saved["platforms"]["x"] == {"slots": 8, "min_slots": 6}  # 8 was his choice
     assert saved["llm"]["daily_cap"] == 100
     ctx.store.set_setting("overrides", {"platforms": {"linkedin": {"slots": 3}}})  # set again after the change

@@ -94,7 +94,7 @@ def repair_patch(ctx: Ctx, patch: dict[str, Any]) -> dict[str, Any]:
     fixed: dict[str, Any] = {pl: dict(strategy.get(pl) or {}) for pl in ("linkedin", "x") if strategy.get(pl)}
     for lane, value in flat.items():
         weight = value.get("weight") if isinstance(value, dict) else value
-        homes = [pl for pl in ("linkedin", "x") if lane in ctx.settings.pillars(pl)]
+        homes = [pl for pl in ("linkedin", "x") if lane in ctx.settings.pillars(pl) and ctx.settings.platform_enabled(pl)]
         if len(homes) != 1 or not isinstance(weight, (int, float)):
             return patch  # ambiguous or not a weight: leave it, and validation decides
         fixed.setdefault(homes[0], {})[lane] = {"weight": weight}
@@ -104,6 +104,13 @@ def repair_patch(ctx: Ctx, patch: dict[str, Any]) -> dict[str, Any]:
 def proposal_payload(ctx: Ctx, prop: _Proposal, overrides: dict[str, Any]) -> dict[str, Any]:
     """What approving the proposal will change, or {} when nothing valid: a settings patch that validates (after
     repair_patch), else a guardrail written as a playbook rule."""
+    off = [pl for pl in ("linkedin", "x") if not ctx.settings.platform_enabled(pl)]
+    if prop.patch and any(pl in (prop.patch.get(sec) or {}) for sec in ("strategy", "platforms") for pl in off
+                          if isinstance(prop.patch.get(sec), dict)):
+        log.info("reflect: a proposed change is for a platform that's switched off; kept as advice")
+        prop = prop.model_copy(update={"patch": {}})
+    if prop.platform in off:
+        return {}
     if prop.patch:
         for patch in (prop.patch, repair_patch(ctx, prop.patch)):
             _, error = settings.validate_patch(overrides, patch)
@@ -200,7 +207,7 @@ def weekly_reflection(ctx: Ctx) -> dict[str, Any]:
                          for x in ctx.store.select("experiments", "status = 'active'")) or "(none)"
         pillar_keys = "; ".join(f"{pl}: " + ", ".join(f"{k} (now {spec.weight:g})"
                                                        for k, spec in ctx.settings.pillars(pl).items())
-                                for pl in ("linkedin", "x"))
+                                for pl in ("linkedin", "x") if ctx.settings.platform_enabled(pl))
         prompt = prompting.render("reflect", display_name=ctx.settings.display_name, rules=rules or "(none)",
                                   pillar_keys=pillar_keys,
                                   experiments=exps, input_json={k: v for k, v in week.items() if k != "post_ids"}

@@ -112,6 +112,10 @@ def _card(ctx: Ctx, card_id: str) -> dict[str, Any]:
     return card
 
 
+def _switched_off(platform: str) -> str:
+    return f"{'X' if platform == 'x' else 'LinkedIn'} is switched off (Settings → Platforms)"
+
+
 def _touch(card: dict[str, Any], at: str, status: str | None = None) -> None:
     if status and status != card.get("status"):
         card["status"] = status
@@ -348,6 +352,8 @@ def _card_crosspost(ctx: Ctx, ev: C.CardCrosspostEvent) -> None:
     at = _event_time(ev)
     if card["platform"] == ev.target_platform:
         raise Reject(f"the card is already for {ev.target_platform}")
+    if not ctx.settings.platform_enabled(ev.target_platform):
+        raise Reject(_switched_off(ev.target_platform))
     if ev.target_format and ctx.settings.formats.get(ev.target_format) and \
             ctx.settings.formats[ev.target_format].platform != ev.target_platform:
         raise Reject(f"{ev.target_format} isn't a format for {ev.target_platform}")
@@ -624,9 +630,10 @@ def _account_stats(ctx: Ctx, ev: C.AccountStatsEvent) -> None:
 def _request_create(ctx: Ctx, ev: C.RequestCreateEvent) -> None:
     if ctx.store.get("requests", ev.request_id):
         return
-    platforms = {k: int(v) for k, v in ev.platforms.items() if v}
+    asked = {k: int(v) for k, v in ev.platforms.items() if v}
+    platforms = {k: v for k, v in asked.items() if ctx.settings.platform_enabled(k)}
     if not platforms:
-        raise Reject("choose at least one platform")
+        raise Reject(_switched_off(next(iter(asked))) if asked else "choose at least one platform")
     ctx.store.insert("requests", {"id": ev.request_id, "query": ev.query.strip(), "platforms": platforms,
                                   "notes": ev.notes, "status": "queued", "created_at": _event_time(ev),
                                   "attempts": 0, "card_ids": []})
@@ -781,6 +788,8 @@ def _studio_save(ctx: Ctx, ev: C.StudioSaveEvent) -> None:
 
     if ctx.store.get("cards", ev.card_id):
         return  # sent twice (a retry from the desk): the card is already on the board
+    if not ctx.settings.platform_enabled(ev.platform):
+        raise Reject(_switched_off(ev.platform))
     try:
         studio.save(ctx, ev)
     except ValueError as exc:

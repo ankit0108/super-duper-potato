@@ -75,7 +75,7 @@ def test_drafts_carry_hashtags_and_a_first_comment_outside_the_text(make_ctx):
 def test_normalize_output_moves_stray_tags_and_drops_blocked_and_invented_links(make_ctx, monkeypatch):
     monkeypatch.setenv("PBS_BLOCKLIST", "Contoso")
     ctx = make_ctx()
-    card = {"id": "crd_t", "platform": "linkedin", "format": "li_text", "title": "Agents at work", "pillar": "industry"}
+    card = {"id": "crd_t", "platform": "linkedin", "format": "li_text", "title": "Agents at work", "pillar": "research"}
     sources = [{"url": "https://example.com/report", "title": "Report"}]
     out = draft.DraftOut(text="The point.\n\nMore detail.\n\n#AI #ContosoAgents", hashtags=["ProcessAutomation", "#AI"],
                          first_comment="Full study: https://invented.example/x")

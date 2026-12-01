@@ -156,6 +156,8 @@ def _row(ctx: Ctx, ref: str, c: Candidate, opp: dict[str, Any] | None, *, bench:
     if not bench:
         row.update(format=c.fmt, angle=_clean(c.angle, 120), evidence_level=note.get("evidence_level"),
                    reply_to=_clean(note.get("reply_to"), 100))
+        if spec and spec.take == "his" and c.mode == "external" and not c.post_type:
+            row["just_news"] = True  # his take goes at the end: the plan reports, the ending is his spot
     return {k: v for k, v in row.items() if v not in (None, [], "")}
 
 

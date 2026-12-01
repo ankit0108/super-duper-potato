@@ -242,7 +242,29 @@ export function aiTells(text: string | null | undefined): AiTell[] {
   return found.sort((a, b) => a.pos - b.pos).map(({ kind, text: t }) => ({ kind, text: t }));
 }
 
+/** The spot a just-news draft leaves for his take (pbs/take.py): "[Your take: …]" on a line of its own. */
+const TAKE_LINE = /^[ \t]*\[Your take:[^\]\n]*\][ \t]*$/m;
+
+export function takeLine(text: string): string | null {
+  return TAKE_LINE.exec(text)?.[0].trim() ?? null;
+}
+
+export function withoutTakeLine(text: string): string {
+  return text.replace(new RegExp(TAKE_LINE.source, "gm"), "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/** His edits of a just-news draft, without his take: the paragraphs after the draft's own are his to write (as in
+ * pbs/take.py, so the desk and the pipeline count the same edit ratio). */
+export function draftEditsOnly(draft: string, posted: string): { base: string; mine: string } {
+  if (!takeLine(draft)) return { base: draft, mine: posted };
+  const base = withoutTakeLine(draft);
+  const paras = withoutTakeLine(posted).split(/\n\s*\n/).filter((p) => p.trim());
+  const n = base.split(/\n\s*\n/).filter((p) => p.trim()).length;
+  return { base, mine: paras.slice(0, Math.max(n, 0)).join("\n\n") };
+}
+
 export type LiveFlags = {
+  take: string[];
   blocked: string[];
   unsourced: string[];
   avoid: string[];
@@ -282,14 +304,17 @@ export function liveFlags(opts: {
   platform?: { platform: string; format: string; hashtags: number; fold: number };
   postType?: string | null;
 }): LiveFlags {
+  const line = takeLine(opts.text);
+  const text = withoutTakeLine(opts.text); // the spot is his to fill: the checks read the rest
   return {
+    take: line ? [`Replace “${line}” with your own take before you post.`] : [],
     blocked: findTerms(opts.text, opts.guardTerms),
     unsourced: unsourcedNumbers(opts.text, opts.evidence),
     avoid: phraseHits(opts.text, opts.avoid),
     bait: phraseHits(opts.text, opts.bait),
     firstPerson: opts.external ? firstPersonClaims(opts.text) : [],
-    platform: opts.platform ? platformTips(opts.text, opts.platform) : [],
-    aiTells: aiTells(opts.text),
+    platform: opts.platform ? platformTips(text, opts.platform) : [],
+    aiTells: aiTells(text),
     quoteChanged: quoteCheck(opts.text, opts.evidence, opts.postType),
   };
 }

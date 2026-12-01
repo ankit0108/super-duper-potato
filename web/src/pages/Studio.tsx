@@ -1,3 +1,4 @@
+import { xOn } from "@/lib/platforms";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Copy, FileText, Loader2, MessageSquarePlus, MessagesSquare, RotateCcw, Search, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import type { Card } from "@/types";
@@ -58,6 +59,7 @@ function ownPictures(messages: StudioMessage[], upTo: number): StudioImage[] {
 
 /** The Studio: a chat that researches, looks at your pictures and writes posts and carousels in your voice. */
 export function Studio() {
+  const withX = useDesk((s) => xOn(s.view));
   const route = useRoute();
   const env = useStudioEnv();
   const demo = useDesk((s) => s.connection?.mode === "demo");
@@ -242,7 +244,7 @@ export function Studio() {
     return null;
   }, [messages]);
   const hasShared = !!context && context.kind === "shared" ? true : messages.some((m) => m.context?.kind === "shared") && !lastPost;
-  const chips = quickActions({ hasPost: !!lastPost, platform: lastPost?.platform ?? null, shared: hasShared, card: context?.kind === "card" });
+  const chips = quickActions({ hasPost: !!lastPost, platform: lastPost?.platform ?? null, shared: hasShared, card: context?.kind === "card", x: withX });
   const onChip = (a: QuickAction) => {
     const typed = draft.trim();
     if (typed || images.length || context || messages.length) return send(typed ? `${a.prompt}\n\n${typed}` : a.prompt);

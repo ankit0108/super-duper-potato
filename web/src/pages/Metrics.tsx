@@ -1,3 +1,4 @@
+import { xOn } from "@/lib/platforms";
 import { useEffect, useMemo, useState } from "react";
 import { Check, FileUp, History, Loader2, RefreshCw, Sparkles, X } from "lucide-react";
 import type { Metric, MetricUpload, MetricValues, Platform, Post } from "@/types";
@@ -74,6 +75,7 @@ function MetricsDialog({ post, open, onClose }: { post: Post | undefined; open: 
 
 function CheckIn() {
   const act = useDesk((s) => s.act);
+  const withX = useDesk((s) => xOn(s.view));
   const stats = useDesk((s) => s.view?.account_stats) ?? NONE;
   const tz = useTz();
   const today = localDateKey(new Date(), tz);
@@ -92,17 +94,19 @@ function CheckIn() {
     setX("");
   };
   return (
-    <Panel title="Weekly check-in" description="Followers once a week is enough. It drives the growth charts and the X reply-angle threshold.">
-      <div className="grid gap-4 sm:grid-cols-3">
+    <Panel title="Weekly check-in" description={withX ? "Followers once a week is enough. It drives the growth charts and the X reply-angle threshold." : "Followers once a week is enough. It drives the growth charts."}>
+      <div className={withX ? "grid gap-4 sm:grid-cols-3" : "grid gap-4 sm:grid-cols-2"}>
         <Field label="LinkedIn followers" htmlFor="ci-li" hint={latest("linkedin") ? `Last: ${num(latest("linkedin")!.followers)} (${formatDate(latest("linkedin")!.date, tz)})` : "Baseline ~3,100"}>
           <Input id="ci-li" inputMode="numeric" value={li} onChange={(e) => setLi(e.target.value)} />
         </Field>
         <Field label="LinkedIn profile views (week)" htmlFor="ci-views">
           <Input id="ci-views" inputMode="numeric" value={views} onChange={(e) => setViews(e.target.value)} />
         </Field>
-        <Field label="X followers" htmlFor="ci-x" hint={latest("x") ? `Last: ${num(latest("x")!.followers)}` : "Baseline ~12"}>
-          <Input id="ci-x" inputMode="numeric" value={x} onChange={(e) => setX(e.target.value)} />
-        </Field>
+        {withX && (
+          <Field label="X followers" htmlFor="ci-x" hint={latest("x") ? `Last: ${num(latest("x")!.followers)}` : "Baseline ~12"}>
+            <Input id="ci-x" inputMode="numeric" value={x} onChange={(e) => setX(e.target.value)} />
+          </Field>
+        )}
       </div>
       <div className="mt-4 flex justify-end">
         <Button variant="primary" onClick={save} disabled={!li.trim() && !x.trim()}>
@@ -150,6 +154,7 @@ export function uploadSummary(u: MetricUpload): string[] {
 }
 
 function Uploads() {
+  const withX = useDesk((s) => xOn(s.view));
   const act = useDesk((s) => s.act);
   const upload = useDesk((s) => s.uploadBlob);
   const toast = useDesk((s) => s.toast);
@@ -227,9 +232,11 @@ function Uploads() {
           <li>
             <span className="text-fg">One post:</span> the analytics page of a single post has its own Export too.
           </li>
-          <li>
-            <span className="text-fg">X:</span> Analytics → <span className="text-fg">Export data</span> gives a .csv of your posts (X keeps analytics for Premium accounts).
-          </li>
+          {withX && (
+            <li>
+              <span className="text-fg">X:</span> Analytics → <span className="text-fg">Export data</span> gives a .csv of your posts (X keeps analytics for Premium accounts).
+            </li>
+          )}
           <li>Posts you made before PBS count too: they're kept for the review, not mixed into the learning about PBS's drafts.</li>
         </ul>
       )}

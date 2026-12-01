@@ -138,6 +138,28 @@ and *Carousel*.
 ("Understood as: …"); if it's off, say what you mean in the notes and ask again. Stances: record or change a
 view; your wording shows under **Your stance** once saved.
 
+### Ten LinkedIn cards, X switched off (1 Dec 2026)
+
+- **The morning set is ten LinkedIn cards.** At least five come from the **Agentic AI & automation** lane: RPA
+  and intelligent automation, agentic workflows and systems, agent architecture and frameworks, evals, MCP and tool
+  use, process mining and orchestration, in every industry; the news, the research and the implementation. On a
+  thin day the lane keeps what it has and the other lanes fill the rest. The other lanes share the rest: Research
+  and state of the art, Industry news, Firsthand receipts and Learning in public (at most one card a day between
+  them, asking about your experience), and Tech humour. Their weights are on Settings → Pillars and lanes.
+- **News is just the news.** In the Industry news lane, and for news in the agentic lane, the draft reports what
+  happened, the facts and numbers and who it affects, with no opinion, and ends with a line like
+  `[Your take: has your team hit this in production?]`. Replace that line with your take. The card's live checks
+  say **Add your take** until you do, Copy warns while it's there, and **Mark posted** waits for it. Your take
+  isn't counted as an edit of the draft. Research stories are still explained.
+- **The question card** (one a day at most) is written from your profile, the openings of your last 15 LinkedIn
+  posts and your recent answers, so it asks about your own work and plans. Keep Settings → Profile current
+  (your role, what you build, what you want to do next): it's what the questions are built from.
+- **X is switched off.** No X cards, no X scout, editor or writer, and no X searches (the watchlist searches and
+  the scouts' X probes stop; every feed keeps running). Cross-posts, requests and Studio posts aimed at X are
+  refused. When it was switched off, unposted X cards left the board, except ones you'd saved or were editing.
+  Your past X posts and their numbers stay in History and Insights. **Settings → Volume and schedule → Post to X**
+  turns it all back on.
+
 ### Sources: only you remove them
 
 - **Nothing is paused or removed automatically.** Every source you haven't paused or removed on the Sources page is

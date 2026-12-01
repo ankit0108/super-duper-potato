@@ -32,6 +32,7 @@ pbs = ["prompts/*.md", "defaults/*.yaml", "defaults/*.md"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["x_off: run with the shipped defaults, X switched off"]
 
 [tool.ruff]
 line-length = 110

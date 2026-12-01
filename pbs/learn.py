@@ -8,7 +8,7 @@ import re
 import statistics
 from typing import Any
 
-from . import draft, guardrails, hashtags, ids, images, log, textutil, timeutil
+from . import draft, guardrails, hashtags, ids, images, log, take, textutil, timeutil
 from .context import Ctx
 
 # ---------------------------------------------------------------------------
@@ -20,7 +20,8 @@ def _draft_text(d: dict[str, Any] | None) -> str:
     if not d:
         return ""
     posts = d.get("posts") or []
-    return "\n\n".join(posts) if posts else (d.get("text") or "")
+    # The "[Your take: …]" spot is his to fill: what he writes there isn't counted as an edit of the draft.
+    return "\n\n".join(posts) if posts else take.strip(d.get("text") or "")
 
 
 def classify_opening(opening: str) -> str:
@@ -116,9 +117,11 @@ def record_post(ctx: Ctx, card: dict[str, Any], *, text: str | None, posts: list
     used = hashtags.clean(found if sent or tags is None else tags, 15)
     offered = list(card.get("hashtags") or [])
     base = _draft_text(system_draft)
-    # Tags are chosen on the card, not edited into the text: compare the draft with the body alone.
-    ratio = textutil.edit_ratio(base, body) if base else None
-    changes = textutil.edit_changes(base, body) if base else {"removed": [], "added": []}
+    # Tags are chosen on the card, not edited into the text: compare the draft with the body alone. His take, written
+    # where a just-news draft left the spot for it, is his to write: it isn't counted as an edit either.
+    mine = take.without_his_take((system_draft or {}).get("text"), body)
+    ratio = textutil.edit_ratio(base, mine) if base else None
+    changes = textutil.edit_changes(base, mine) if base else {"removed": [], "added": []}
     hook_used = detect_hook(card, final_text, hook_index)
     local_posted = timeutil.local(timeutil.parse(posted_at), ctx.tz)  # type: ignore[arg-type]
     delivered = timeutil.parse(card.get("delivered_at") or card.get("created_at"))
@@ -227,10 +230,11 @@ def update_post(ctx: Ctx, post_id: str, *, text: str | None = None, posts: list[
         final_text = "\n\n".join(final_posts) if final_posts else (text or "")
         body, found = posted_body(post.get("format") or card.get("format") or "", final_text, final_posts)
         base = _draft_text(card.get("draft"))
+        mine = take.without_his_take((card.get("draft") or {}).get("text"), body)
         patch.update(final_text=final_text, final_posts=final_posts, hashtags=hashtags.clean(found, 15),
-                     edit_ratio=textutil.edit_ratio(base, body) if base else None,
+                     edit_ratio=textutil.edit_ratio(base, mine) if base else None,
                      guard=guardrails.check_final(final_text, ctx.blocklist))
-        changes = textutil.edit_changes(base, body) if base else {"removed": [], "added": []}
+        changes = textutil.edit_changes(base, mine) if base else {"removed": [], "added": []}
         stats = dict(post.get("edit_stats") or {})
         stats.update(final_words=textutil.word_count(body), final_chars=len(body),
                      removed=changes["removed"][:30], added=changes["added"][:30],
@@ -320,6 +324,16 @@ def expire_cards(ctx: Ctx) -> int:
             continue  # saved to post later: it waits for him
         _expire(ctx, card, now_iso, reason="idle")
         n += 1
+    # A platform switched off (X, since 1 Dec 2026): its cards leave the board, except those he saved or is editing.
+    for platform in ("linkedin", "x"):
+        if ctx.settings.platform_enabled(platform):
+            continue
+        for card in ctx.store.select("cards", "platform = ? AND status IN ('suggested','needs_input','blocked',"
+                                     "'failed','drafting')", (platform,)):
+            if card.get("saved"):
+                continue
+            _expire(ctx, card, now_iso, reason="platform_off")
+            n += 1
     # Cards left 'drafting' by an interrupted run become brief cards with a 'Draft this' button.
     stale = timeutil.iso(now - dt.timedelta(minutes=45))
     for card in ctx.store.select("cards", "status = 'drafting' AND updated_at <= ? AND work IS NULL", (stale,)):

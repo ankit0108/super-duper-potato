@@ -1,3 +1,5 @@
+import { xOn } from "@/lib/platforms";
+import { useDesk } from "@/state/store";
 import { useState } from "react";
 import { ImagePlus, Lightbulb, PenLine, Pencil, TriangleAlert } from "lucide-react";
 import type { StudioIdea, StudioVisual } from "@/lib/studio/blocks";
@@ -10,6 +12,7 @@ import type { StudioEnv } from "./env";
 
 /** Post ideas: each one can be written up for LinkedIn or X with a tap. */
 export function IdeasBlock({ ideas, onAsk, disabled }: { ideas: StudioIdea[]; onAsk: (prompt: string) => void; disabled: boolean }) {
+  const withX = useDesk((s) => xOn(s.view));
   return (
     <section aria-label="Post ideas" className="space-y-2 rounded-2xl border border-border bg-surface p-3 shadow-sm">
       <h3 className="flex items-center gap-1.5 text-[13px] font-semibold">
@@ -27,7 +30,7 @@ export function IdeasBlock({ ideas, onAsk, disabled }: { ideas: StudioIdea[]; on
               </div>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {(idea.platform ? [idea.platform, idea.platform === "linkedin" ? "x" : "linkedin"] : ["linkedin", "x"]).map((p, j) => (
+              {(idea.platform ? [idea.platform, idea.platform === "linkedin" ? "x" : "linkedin"] : ["linkedin", "x"]).filter((p) => withX || p !== "x").map((p, j) => (
                 <Button
                   key={p}
                   size="sm"

@@ -13,7 +13,7 @@ For each pick, write a plan:
 - "opening": the direction of the first two lines: which fact or claim leads. A direction, not the finished line.
 - "shape": one of {{shapes}}.
 - "facts": up to three facts from the pick's "summary" or "evidence" that carry the post. Only facts given to you; no new numbers.
-- "ending": how it ends.
+- "ending": how it ends. A pick marked "just_news" is the news without a view (unless it's research, which is still explained): its ending is always the "[Your take: …]" spot left for him; say what that line should prompt him to add.
 - "avoid": the easy mistake for this story (hype, a lesson forced onto it, repeating the headline).
 
 

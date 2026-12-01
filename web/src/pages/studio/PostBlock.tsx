@@ -1,3 +1,4 @@
+import { xOn } from "@/lib/platforms";
 import { useMemo, useState } from "react";
 import { Check, Copy, ExternalLink, ImageIcon, LayoutGrid, Loader2, Send, Share2 } from "lucide-react";
 import type { StudioPost, StudioVisual } from "@/lib/studio/blocks";
@@ -84,6 +85,8 @@ export function PostBlock({
     [body, evidence, env, external, post.platform, post.format, post.post_type, tags.length],
   );
   const blocked = flags.blocked.length > 0;
+  // X switched off: an X post can still be copied, not saved to the board.
+  const xOff = useDesk((s) => !xOn(s.view)) && post.platform === "x";
   const flagged = Object.values(flags).reduce((n, v) => n + (Array.isArray(v) ? v.length : 0), 0);
 
   const set = (patch: Partial<StudioPost>) => onChange({ ...post, ...patch });
@@ -260,7 +263,7 @@ export function PostBlock({
             <ExternalLink className="size-4" aria-hidden /> Open the card
           </Link>
         ) : (
-          <Button size="sm" variant="primary" icon={saving ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} onClick={() => void save()} disabled={saving || blocked || !body.trim()}>
+          <Button size="sm" variant="primary" icon={saving ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} onClick={() => void save()} disabled={saving || blocked || xOff || !body.trim()} title={xOff ? "X is switched off (Settings → Platforms)" : undefined}>
             Save to board
           </Button>
         )}

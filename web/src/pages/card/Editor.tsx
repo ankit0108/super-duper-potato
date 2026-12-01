@@ -224,6 +224,8 @@ export function DiffPanel({ before, after }: { before: string; after: string }) 
 
 export function LiveChecks({ flags, hasGuardTerms }: { flags: LiveFlags; hasGuardTerms: boolean }) {
   const rows: Array<{ tone: "bad" | "warn"; title: string; items: string[] }> = [
+    // A just-news draft: the facts are there, the take is his to write.
+    { tone: "warn", title: "Add your take", items: flags.take },
     { tone: "bad", title: "Matches your device guard terms", items: flags.blocked },
     // A quote or excerpt must stay word for word as the source has it.
     { tone: "bad", title: "Quote changed: not word for word in the source", items: flags.quoteChanged },
